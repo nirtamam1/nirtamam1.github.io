@@ -24,7 +24,7 @@ p{margin:0 0 10px}
 .tabs button[aria-selected=true]{border-color:var(--pen)}
 label{display:block;font-weight:600;margin-bottom:12px}
 input,select,textarea{display:block;width:100%;margin-top:4px;padding:10px 11px;font:inherit;font-weight:400;color:inherit;background:#fff;border:1px solid #939db0;border-radius:5px}
-input[type=tel],input[type=email],input[type=password]{direction:ltr;text-align:right}
+input[type=tel],input[type=email],input[type=password],input[type=url]{direction:ltr;text-align:right}
 textarea{min-height:90px;resize:vertical}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
 @media(max-width:460px){.grid{grid-template-columns:1fr}}
@@ -34,7 +34,7 @@ legend{font-weight:700;padding:0 6px}
 .btn.alt{background:#fff;color:var(--pen)}
 .btn:disabled{opacity:.55}
 .link{display:inline-block;background:none;border:0;padding:8px;font:inherit;color:var(--pen);text-decoration:underline;cursor:pointer}
-.acts{display:flex;flex-wrap:wrap;gap:0 6px;margin-right:-8px}
+.acts{align-items:center;display:flex;flex-wrap:wrap;gap:0 6px;margin-right:-8px}
 :focus-visible{outline:3px solid #7d9bf0;outline-offset:2px}
 .item{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:12px 16px 6px;margin:8px 0}
 .item.now{border-color:var(--now)}
@@ -56,13 +56,15 @@ legend{font-weight:700;padding:0 6px}
 <body>
 <main>
 <nav class="crumbs" id="crumbs" aria-label="ניווט" hidden></nav>
-<div class="demo" id="demo" hidden><strong>מצב הדגמה.</strong> כל הלקוחות כאן מומצאים, והשינויים נשמרים רק בדפדפן הזה. לא להכניס פרטים של לקוחות אמיתיים. <button class="link" id="reset" type="button" style="padding:0">איפוס ההדגמה</button></div>
+<div class="demo" id="demo" hidden><strong>מצב הדגמה.</strong> כל הלקוחות כאן מומצאים, והשינויים נשמרים רק בדפדפן הזה. לא להכניס פרטים של לקוחות אמיתיים. <button class="link" id="connect" type="button" style="padding:0">חיבור שרת</button> | <button class="link" id="reset" type="button" style="padding:0">איפוס ההדגמה</button></div>
 
 <section id="loading"><p class="hint" role="status">טוען...</p></section>
 
-<section id="login" hidden><form class="sheet" id="loginForm"><h1>כניסה</h1>
-<label style="margin-top:14px">מפתח ניהול<input type="password" id="key" autocomplete="current-password"></label>
-<button class="btn">כניסה</button><p class="err" id="loginErr" role="alert"></p></form></section>
+<section id="login" hidden><form class="sheet" id="loginForm"><h1>חיבור לשרת</h1>
+<label style="margin-top:14px">כתובת השרת<input type="url" id="url" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"></label>
+<label>מפתח ניהול<input type="password" id="key" autocomplete="current-password"></label>
+<p class="hint">שניהם נשמרים רק בדפדפן הזה. במחשב משותף לחצו "יציאה" בסיום.</p>
+<button class="btn">כניסה</button><p class="err" id="loginErr" role="alert"></p><button class="link" id="toDemo" type="button">חזרה להדגמה</button></form></section>
 
 <section id="home" hidden>
   <div class="bar"><h1>מעקב לקוחות</h1><div><button class="link" id="add" type="button">לקוח חדש</button><button class="link" id="logout" type="button" hidden>יציאה</button></div></div>
@@ -100,8 +102,6 @@ legend{font-weight:700;padding:0 6px}
 
 <script>
 'use strict';
-/* >>> Empty = demo mode. Paste the web app URL of Clients.gs here to use a real server <<< */
-const SERVER = '';
 
 /* ===== shared with Clients.gs - keep both copies identical ===== */
 function addDays(day, n) { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
@@ -171,6 +171,9 @@ function toast(t){ $('toast').textContent = t; $('toast').hidden = false; clearT
 function intl(v){ let d = (v || '').replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('9720')) d = '972' + d.slice(4); return d.startsWith('0') ? '972' + d.slice(1) : d; }
 
 /* ---------- Data ---------- */
+// The server address is entered on the page and kept in this browser. Without one, the page runs as a demo.
+const VALID = /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/;
+let SERVER = store.get('clientsServer');
 let clients = [], key = store.get('clientsKey');
 async function api(action, data = {}){
   let r;
@@ -215,6 +218,10 @@ function contact(c, text){
   if (c.email) box.append(el('a', { className:'link', textContent:'מייל', href:`mailto:${encodeURIComponent(c.email)}${text ? '?body=' + encodeURIComponent(text) : ''}` }));
   return box;
 }
+function calendar(c, a){
+  const d = a.date.replace(/-/g, '');
+  return 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action:'TEMPLATE', text:`${c.name}: ${a.text}`, dates:`${d}T090000/${d}T091500`, ctz:'Asia/Jerusalem', details:c.phone ? 'טלפון: ' + c.phone : '' });
+}
 async function change(c, edit, note){
   const n = structuredClone(c); edit(n);
   n.log = [{ d:today(), t:note }, ...(n.log || [])].slice(0, 100);
@@ -234,7 +241,7 @@ function alertBox(c, a, after, named){
   return el('article', { className:'item' + (now ? ' now' : '') },
     el('div', { className:'bar' }, named ? el('button', { type:'button', className:'who', textContent:c.name, onclick:() => openCard(c.id) }) : el('strong', { textContent:a.text }), el('span', { className:'date', textContent:now ? 'עכשיו' : showDay(a.date) })),
     ...(named ? [el('div', { textContent:a.text })] : []),
-    el('div', { className:'acts' }, contact(c, message(c, a)), link('טופל', () => finish(c, a, after)), link('בעוד שבוע', () => later(c, a, after))));
+    el('div', { className:'acts' }, contact(c, message(c, a)), link('טופל', () => finish(c, a, after)), link('בעוד שבוע', () => later(c, a, after)), ...(now ? [] : [el('a', { className:'link', textContent:'ליומן Google', href:calendar(c, a), target:'_blank', rel:'noopener' })])));
 }
 function drawTodo(){
   const t = today(), all = clients.flatMap(c => alertsFor(c, t).map(a => ({ c, a }))).sort((x, y) => x.a.date < y.a.date ? -1 : x.a.date > y.a.date ? 1 : 0);
@@ -277,12 +284,13 @@ $('tabTodo').onclick = () => tab('todo'); $('tabAll').onclick = () => tab('all')
 function openCard(id){
   const c = clients.find(x => x.id === id), t = today(); if (!c) return home();
   const again = () => openCard(id), info = [c.status, c.job, c.birth && 'נולד/ה ' + showDay(c.birth), c.review && 'שיחת שירות אחרונה ' + showDay(c.review)].filter(Boolean).join(' | ');
-  const alerts = alertsFor(c, t).filter(a => a.date <= addDays(t, 30)).sort((a, b) => a.date < b.date ? -1 : 1);
+  const alerts = alertsFor(c, t).filter(a => a.kind === 'next' || a.date <= addDays(t, 30)).sort((a, b) => a.date < b.date ? -1 : 1);
   const note = el('input', { maxLength:300, placeholder:'למשל: דיברנו, ביקש הצעה' });
   const sum = (c.products || []).reduce((s, p) => s + (Number(p.monthly) || 0), 0);
   $('card').replaceChildren(
     el('div', { className:'sheet' }, el('div', { className:'bar' }, el('h1', { textContent:c.name }), link('עריכה', () => openEdit(c))), el('p', { className:'hint', textContent:info }), el('div', { className:'acts' }, contact(c)), ...(c.notes ? [el('p', { textContent:c.notes, style:'white-space:pre-wrap' })] : [])),
     ...(alerts.length ? [el('h2', { textContent:'לטיפול' }), ...alerts.map(a => alertBox(c, a, again, false))] : []),
+    el('h2', { textContent:c.next ? 'שינוי התזכורת' : 'תזכורת חדשה' }), reminder(c, again),
     el('h2', { textContent:'מוצרים' }),
     el('div', { className:'sheet' }, ...((c.products || []).length ? c.products.map(p => el('div', { className:'prod' }, el('strong', { textContent:[p.type, p.company].filter(Boolean).join(', ') }), el('div', { className:'tag', textContent:[p.monthly && `${p.monthly} ₪ לחודש`, p.start && 'מ-' + showDay(p.start), p.end && 'הטבה עד ' + showDay(p.end)].filter(Boolean).join(' | ') }))) : ['אין מוצרים רשומים']), ...(sum ? [el('p', { className:'hint', textContent:`סך הכול ${sum.toLocaleString('he-IL')} ₪ לחודש`, style:'margin:8px 0 0' })] : [])),
     el('h2', { textContent:'היסטוריה' }),
@@ -290,6 +298,17 @@ function openCard(id){
       el('ul', { className:'log' }, ...(c.log || []).map(l => el('li', { textContent:`${showDay(l.d)}: ${l.t}` })))),
     link('מחיקת הלקוח', async () => { if (!confirm(`למחוק את ${c.name} וכל ההיסטוריה? אי אפשר לשחזר.`)) return; try { await removeClient(id); toast('הלקוח נמחק'); home(); } catch (e) { toast(e.message); } }));
   show('card', c.name);
+}
+
+function reminder(c, after){
+  const why = el('input', { maxLength:120, value:c.nextWhy || '', placeholder:'למשל: לבדוק הצעה חדשה' }), day = el('input', { type:'date', value:c.next || '', min:today() });
+  const quick = [['שבוע', d => addDays(d, 7)], ['חודש', d => addMonths(d, 1)], ['חודשיים', d => addMonths(d, 2)], ['חצי שנה', d => addMonths(d, 6)], ['שנה', d => addMonths(d, 12)]];
+  return el('form', { className:'sheet', onsubmit:async e => {
+    e.preventDefault(); if (!day.value) return toast('צריך לבחור תאריך');
+    const text = why.value.trim() || 'לחזור ללקוח';
+    if (await change(c, x => { x.next = day.value; x.nextWhy = text; if (x.snooze) delete x.snooze.next; }, `נקבעה תזכורת ל-${showDay(day.value)}: ${text}`)) { toast('התזכורת נשמרה'); after(); }
+  } }, el('label', {}, 'מה להזכיר', why), el('label', { style:'margin-bottom:0' }, 'מתי', day),
+    el('div', { className:'acts', style:'margin-bottom:6px' }, el('span', { textContent:'בעוד:', style:'padding-right:8px' }), ...quick.map(([t, f]) => link(t, () => { day.value = f(today()); }))), el('button', { className:'btn alt', textContent:'שמירת התזכורת' }));
 }
 
 /* ---------- Edit ---------- */
@@ -328,20 +347,27 @@ $('form').onsubmit = async e => {
 };
 
 /* ---------- Start ---------- */
+function askLogin(msg = ''){ $('url').value = SERVER; $('loginErr').textContent = msg; $('demo').hidden = true; $('logout').hidden = true; show('login'); }
 async function start(){
+  $('demo').hidden = !!SERVER; $('logout').hidden = !SERVER;
   if (!SERVER) {
-    $('demo').hidden = false;
     try { clients = JSON.parse(store.get('clientsDemo')); } catch { clients = demoClients(); saveDemo(); }
     return home();
   }
-  $('logout').hidden = false;
-  if (!key) return show('login');
+  if (!key) return askLogin();
   try { clients = await api('list'); home(); }
-  catch (e) { if (e.code === 'key') { key = ''; store.set('clientsKey', ''); } show('login'); $('loginErr').textContent = e.message; }
+  catch (e) { if (e.code === 'key') { key = ''; store.set('clientsKey', ''); } askLogin(e.message); }
 }
 $('reset').onclick = () => { if (confirm('לחזור לנתוני ההדגמה המקוריים?')) { store.set('clientsDemo', ''); start(); } };
-$('logout').onclick = () => { key = ''; clients = []; store.set('clientsKey', ''); show('login'); };
-$('loginForm').onsubmit = e => { e.preventDefault(); $('loginErr').textContent = ''; key = $('key').value.trim(); $('key').value = ''; store.set('clientsKey', key); show('loading'); start(); };
+$('logout').onclick = () => { key = ''; clients = []; store.set('clientsKey', ''); askLogin(); };
+$('connect').onclick = () => askLogin();
+$('toDemo').onclick = () => { SERVER = key = ''; store.set('clientsServer', ''); store.set('clientsKey', ''); start(); };
+$('loginForm').onsubmit = e => {
+  e.preventDefault(); const url = $('url').value.trim();
+  if (!VALID.test(url)) return void ($('loginErr').textContent = 'הכתובת לא נראית נכונה. היא מתחילה ב-https://script.google.com ומסתיימת ב-/exec');
+  if (!$('key').value.trim()) return void ($('loginErr').textContent = 'חסר מפתח ניהול');
+  SERVER = url; key = $('key').value.trim(); $('key').value = ''; store.set('clientsServer', url); store.set('clientsKey', key); show('loading'); start();
+};
 window.addEventListener('beforeunload', e => { if (!$('edit').hidden) e.preventDefault(); });
 start();
 </script>
