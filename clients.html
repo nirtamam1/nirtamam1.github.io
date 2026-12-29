@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>מעקב לקוחות</title>
+<style>
+:root{color-scheme:light;--ink:#16213a;--muted:#5a6478;--line:#cdd4e0;--bg:#e9edf3;--paper:#fff;--pen:#1c3fa8;--now:#a8431c;--ok:#17694a;--bad:#a82a1c}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 90px}
+h1{font-size:26px;line-height:1.25;margin:0}
+h2{font-size:19px;margin:26px 0 4px}
+p{margin:0 0 10px}
+.hint{color:var(--muted);font-size:15px}
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:18px;margin:14px 0}
+.bar{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;justify-content:space-between}
+.demo{background:#fdf6e6;border:1px solid #e2c98f;border-radius:6px;padding:10px 14px;margin-bottom:18px;font-size:15px}
+.tabs{display:flex;gap:6px;margin:14px 0 10px;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;min-height:46px;font:inherit;font-weight:700;color:var(--pen);background:transparent;border:0;border-bottom:3px solid transparent;cursor:pointer}
+.tabs button[aria-selected=true]{border-color:var(--pen)}
+label{display:block;font-weight:600;margin-bottom:12px}
+input,select,textarea{display:block;width:100%;margin-top:4px;padding:10px 11px;font:inherit;font-weight:400;color:inherit;background:#fff;border:1px solid #939db0;border-radius:5px}
+input[type=tel],input[type=email],input[type=password]{direction:ltr;text-align:right}
+textarea{min-height:90px;resize:vertical}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+@media(max-width:460px){.grid{grid-template-columns:1fr}}
+fieldset{border:1px solid var(--line);border-radius:5px;margin:0 0 14px;padding:12px 14px 4px}
+legend{font-weight:700;padding:0 6px}
+.btn{display:block;width:100%;min-height:48px;padding:10px 16px;margin-top:8px;font:inherit;font-weight:700;border-radius:6px;border:1px solid var(--pen);background:var(--pen);color:#fff;cursor:pointer}
+.btn.alt{background:#fff;color:var(--pen)}
+.btn:disabled{opacity:.55}
+.link{display:inline-block;background:none;border:0;padding:8px;font:inherit;color:var(--pen);text-decoration:underline;cursor:pointer}
+.acts{display:flex;flex-wrap:wrap;gap:0 6px;margin-right:-8px}
+:focus-visible{outline:3px solid #7d9bf0;outline-offset:2px}
+.item{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:12px 16px 6px;margin:8px 0}
+.item.now{border-color:var(--now)}
+.item .who{font-weight:700;font-size:18px;background:none;border:0;padding:0;font-family:inherit;color:inherit;cursor:pointer;text-align:right}
+.item .who:hover{text-decoration:underline}
+.date{color:var(--muted);font-size:15px;white-space:nowrap}
+.now .date{color:var(--now);font-weight:700}
+.tag{font-size:14px;color:var(--muted)}
+.prod{border-top:1px solid var(--line);padding:9px 0}
+.log{margin:0;padding:0 18px 0 0;font-size:15px}
+.err{color:var(--bad);font-weight:600}
+#toast{position:fixed;inset:auto 16px 20px;max-width:460px;margin:auto;background:var(--ink);color:#fff;padding:12px 16px;border-radius:6px;text-align:center;z-index:9}
+</style>
+</head>
+<body>
+<main>
+<div class="demo" id="demo" hidden><strong>מצב הדגמה.</strong> כל הלקוחות כאן מומצאים, והשינויים נשמרים רק בדפדפן הזה. לא להכניס פרטים של לקוחות אמיתיים. <button class="link" id="reset" type="button" style="padding:0">איפוס ההדגמה</button></div>
+
+<section id="loading"><p class="hint" role="status">טוען...</p></section>
+
+<section id="login" hidden><form class="sheet" id="loginForm"><h1>כניסה</h1>
+<label style="margin-top:14px">מפתח ניהול<input type="password" id="key" autocomplete="current-password"></label>
+<button class="btn">כניסה</button><p class="err" id="loginErr" role="alert"></p></form></section>
+
+<section id="home" hidden>
+  <div class="bar"><h1>מעקב לקוחות</h1><div><button class="link" id="add" type="button">לקוח חדש</button><button class="link" id="logout" type="button" hidden>יציאה</button></div></div>
+  <div class="tabs" role="tablist"><button role="tab" id="tabTodo" aria-selected="true">למי לפנות</button><button role="tab" id="tabAll" aria-selected="false">כל הלקוחות</button></div>
+  <div id="todo"></div>
+  <div id="all" hidden>
+    <div class="grid"><label>חיפוש<input type="search" id="q" placeholder="שם, טלפון או חברה"></label>
+    <label>הצגה<select id="filter"></select></label></div>
+    <p class="hint" id="count" role="status"></p><div id="list"></div>
+    <button class="link" id="csv" type="button">הורדת הרשימה לאקסל</button>
+  </div>
+</section>
+
+<section id="card" hidden></section>
+
+<section id="edit" hidden><button class="link" id="cancelEdit" type="button">חזרה בלי לשמור</button>
+<form class="sheet" id="form" novalidate>
+  <h1 id="editTitle" style="margin-bottom:14px"></h1>
+  <label>שם מלא<input id="f_name" maxlength="80" autocomplete="off"></label>
+  <div class="grid">
+    <label>טלפון<input type="tel" id="f_phone" autocomplete="off"></label><label>מייל<input type="email" id="f_email" autocomplete="off"></label>
+    <label>תאריך לידה<input type="date" id="f_birth"></label><label>סטטוס<select id="f_status"><option>לקוח</option><option>מתעניין</option></select></label>
+    <label>תעסוקה<select id="f_job"><option value="">לא ידוע</option><option>שכיר</option><option>עצמאי</option><option>שכיר ועצמאי</option><option>לא עובד</option></select></label>
+    <label>שיחת שירות אחרונה<input type="date" id="f_review"></label>
+    <label>לחזור ללקוח בתאריך<input type="date" id="f_next"></label><label>למה לחזור<input id="f_nextWhy" maxlength="120"></label>
+  </div>
+  <h2 style="margin:6px 0 10px">מוצרים</h2><div id="products"></div>
+  <button class="btn alt" type="button" id="addProduct" style="margin:0 0 16px">הוספת מוצר</button>
+  <label>הערות<textarea id="f_notes" maxlength="3000"></textarea></label>
+  <p class="hint">לא לרשום כאן מידע רפואי, תעודת זהות או פרטי תשלום.</p>
+  <button class="btn" id="save">שמירה</button><p class="err" id="formErr" role="alert"></p>
+</form></section>
+</main>
+<div id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+/* >>> Empty = demo mode. Paste the web app URL of Clients.gs here to use a real server <<< */
+const SERVER = '';
+
+/* ===== shared with Clients.gs - keep both copies identical ===== */
+function addDays(day, n) { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function addMonths(day, n) {
+  const p = day.split('-').map(Number), last = new Date(Date.UTC(p[0], p[1] + n, 0)).getUTCDate();
+  return new Date(Date.UTC(p[0], p[1] - 1 + n, Math.min(p[2], last))).toISOString().slice(0, 10);
+}
+function showDay(day) { return day ? day.split('-').reverse().join('/') : ''; }
+function alertsFor(c, today) {
+  const out = [], done = c.done || {}, snooze = c.snooze || {}, year = Number(today.slice(0, 4));
+  const add = function (key, kind, date, text) {
+    if (!done[key]) out.push({ key: key, kind: kind, date: snooze[key] > date ? snooze[key] : date, text: text });
+  };
+  if (c.next) add('next', 'next', c.next, c.nextWhy || 'לחזור ללקוח');
+  if (c.birth) {
+    let day = addMonths(c.birth, (year - Number(c.birth.slice(0, 4))) * 12);
+    if (day < addDays(today, -7)) day = addMonths(c.birth, (year + 1 - Number(c.birth.slice(0, 4))) * 12);
+    add('birthday:' + day.slice(0, 4), 'birthday', day, 'יום הולדת ' + (Number(day.slice(0, 4)) - Number(c.birth.slice(0, 4))));
+  }
+  if (c.status !== 'לקוח') return out;
+  if (c.review) add('review:' + c.review, 'review', addMonths(c.review, 12), 'עברה שנה משיחת השירות האחרונה');
+  else add('review:', 'review', c.created || today, 'עוד לא נרשמה שיחת שירות');
+  if (/עצמאי/.test(c.job || '')) add('yearend:' + year, 'yearend', year + '-11-15', 'עצמאי: לבדוק הפקדות לפנסיה ולהשתלמות לפני סוף השנה');
+  (c.products || []).forEach(function (p) {
+    const name = p.type + (p.company ? ', ' + p.company : '');
+    if (p.end && p.end >= addDays(today, -90)) add('end:' + p.id + ':' + p.end, 'end', addDays(p.end, -45), 'הנחה או הטבה מסתיימת ב-' + showDay(p.end) + ': ' + name);
+    if (p.type === 'קרן השתלמות' && p.start) {
+      const free = addMonths(p.start, 72);
+      if (free >= addDays(today, -90)) add('liquid:' + p.id, 'liquid', free, 'קרן ההשתלמות מגיעה ל-6 שנות ותק ב-' + showDay(free) + (p.company ? ': ' + p.company : ''));
+    }
+  });
+  return out;
+}
+/* ===== end of shared part ===== */
+
+const TYPES = ['ביטוח חיים','ביטוח חיים למשכנתא','ביטוח בריאות','מחלות קשות','אובדן כושר עבודה','סיעוד','תאונות אישיות','קרן פנסיה','ביטוח מנהלים','קרן השתלמות','קופת גמל','גמל להשקעה','חיסכון פיננסי','אחר'];
+const $ = id => document.getElementById(id);
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
+const show = id => { ['loading','login','home','card','edit'].forEach(s => $(s).hidden = s !== id); scrollTo(0, 0); };
+const store = {
+  get(k){ try { return localStorage.getItem(k) || ''; } catch { return ''; } },
+  set(k, v){ try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} }
+};
+function el(tag, props = {}, ...kids){ const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; }
+const link = (text, onclick) => el('button', { type:'button', className:'link', textContent:text, onclick });
+let toastTimer;
+function toast(t){ $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 3000); }
+function intl(v){ let d = (v || '').replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('9720')) d = '972' + d.slice(4); return d.startsWith('0') ? '972' + d.slice(1) : d; }
+
+/* ---------- Data ---------- */
+let clients = [], key = store.get('clientsKey');
+async function api(action, data = {}){
+  let r;
+  try { r = await (await fetch(SERVER, { method:'POST', body:JSON.stringify({ action, key, ...data }) })).json(); }
+  catch { throw Error('אין חיבור לשרת. בדוק את האינטרנט ונסה שוב.'); }
+  if (!r.ok) throw Object.assign(Error(r.error), { code:r.code });
+  return r.data;
+}
+const saveDemo = () => store.set('clientsDemo', JSON.stringify(clients));
+async function saveClient(c){
+  if (SERVER) await api('save', { client:c });
+  clients = [...clients.filter(x => x.id !== c.id), c].sort((a, b) => a.name.localeCompare(b.name, 'he'));
+  if (!SERVER) saveDemo();
+}
+async function removeClient(id){ if (SERVER) await api('remove', { id }); clients = clients.filter(c => c.id !== id); if (!SERVER) saveDemo(); }
+function demoClients(){
+  const t = today(), ago = (m, d = 0) => addDays(addMonths(t, -m), d), born = (y, d) => addDays(addMonths(t, -12 * y), d);
+  const make = (name, phone, o) => ({ id:newId(), name, phone, email:'', birth:'', status:'לקוח', job:'שכיר', review:'', next:'', nextWhy:'', notes:'', created:ago(20), log:[], done:{}, snooze:{}, ...o, products:(o.products || []).map(p => ({ id:newId(), company:'', monthly:'', start:'', end:'', ...p })) });
+  return [
+    make('רונית אלמוג', '050-0000001', { birth:born(41, 90), review:ago(4), products:[{ type:'ביטוח חיים', company:'חברה א', monthly:'118', start:ago(58), end:addDays(t, 24) }, { type:'קרן פנסיה', company:'חברה ב', start:ago(70) }] }),
+    make('אבי שקד', '050-0000002', { birth:born(52, 3), job:'עצמאי', review:ago(7), products:[{ type:'קרן השתלמות', company:'חברה ג', monthly:'1500', start:addDays(addMonths(t, -72), 12) }, { type:'קרן פנסיה', company:'חברה ב', start:ago(100) }] }),
+    make('מיכל דרור', '050-0000003', { birth:born(35, 200), review:ago(13), products:[{ type:'ביטוח חיים למשכנתא', company:'חברה א', monthly:'92', start:ago(30) }, { type:'ביטוח בריאות', company:'חברה ד', monthly:'140', start:ago(30) }] }),
+    make('יוסי ברק', '050-0000004', { status:'מתעניין', next:t, nextWhy:'ביקש שנחזור אליו לגבי ביטוח חיים', notes:'הופנה על ידי רונית.' }),
+    make('נועה פלד', '050-0000005', { birth:born(29, 150), review:ago(2), next:addDays(t, 5), nextWhy:'החליפה עבודה, לבדוק מה קורה עם הפנסיה', products:[{ type:'קרן פנסיה', company:'חברה ג', start:ago(40) }] }),
+    make('דוד לביא', '050-0000006', { birth:born(60, 20), job:'שכיר ועצמאי', review:ago(11, -10), products:[{ type:'ביטוח מנהלים', company:'חברה א', start:ago(200) }, { type:'גמל להשקעה', company:'חברה ג', monthly:'800', start:ago(25) }, { type:'ביטוח בריאות', company:'חברה ד', monthly:'310', start:ago(48), end:addDays(t, 60) }] })
+  ].sort((a, b) => a.name.localeCompare(b.name, 'he'));
+}
+
+/* ---------- Who to contact ---------- */
+function message(c, a){
+  const first = c.name.split(' ')[0];
+  return { next:`היי ${first}, מה שלומך? חוזרים אליך כמו שקבענו. מתי נוח לדבר?`,
+    birthday:`היי ${first}, מזל טוב ליום ההולדת! מאחלים לך שנה של בריאות ושמחה.`,
+    review:`היי ${first}, מה שלומך? הגיע הזמן לשיחה קצרה כדי לוודא שהביטוחים והחיסכון שלך עדיין מתאימים. מתי נוח לך השבוע?`,
+    yearend:`היי ${first}, סוף השנה מתקרב, וכדאי שנבדוק יחד את ההפקדות שלך לפנסיה ולקרן השתלמות. מתי נוח לדבר?`,
+    end:`היי ${first}, מתקרב מועד סיום של הנחה או הטבה באחד המוצרים שלך. כדאי שנעבור על זה יחד לפני כן. מתי נוח לדבר?`,
+    liquid:`היי ${first}, קרן ההשתלמות שלך מתקרבת ל-6 שנות ותק. אשמח לעבור איתך על המשמעות. מתי נוח לדבר?` }[a.kind];
+}
+function contact(c, text){
+  const box = el('span'), tel = intl(c.phone);
+  if (tel) box.append(el('a', { className:'link', textContent:'וואטסאפ', target:'_blank', rel:'noopener', href:`https://wa.me/${tel}${text ? '?text=' + encodeURIComponent(text) : ''}` }), el('a', { className:'link', textContent:'שיחה', href:'tel:+' + tel }));
+  if (c.email) box.append(el('a', { className:'link', textContent:'מייל', href:`mailto:${encodeURIComponent(c.email)}${text ? '?body=' + encodeURIComponent(text) : ''}` }));
+  return box;
+}
+async function change(c, edit, note){
+  const n = structuredClone(c); edit(n);
+  n.log = [{ d:today(), t:note }, ...(n.log || [])].slice(0, 100);
+  try { await saveClient(n); return n; } catch (e) { toast(e.message); return null; }
+}
+async function finish(c, a, after){
+  const n = await change(c, x => { if (a.kind === 'review') x.review = today(); else if (a.kind === 'next') { x.next = x.nextWhy = ''; if (x.snooze) delete x.snooze.next; } else x.done = { ...x.done, [a.key]:today() }; }, 'טופל: ' + a.text);
+  if (n) { toast('סומן כטופל'); after(n); }
+}
+async function later(c, a, after){
+  const until = addDays(today(), 7);
+  const n = await change(c, x => { x.snooze = { ...x.snooze, [a.key]:until }; }, 'נדחה בשבוע: ' + a.text);
+  if (n) { toast('נדחה ל-' + showDay(until)); after(n); }
+}
+function alertBox(c, a, after, named){
+  const now = a.date <= today();
+  return el('article', { className:'item' + (now ? ' now' : '') },
+    el('div', { className:'bar' }, named ? el('button', { type:'button', className:'who', textContent:c.name, onclick:() => openCard(c.id) }) : el('strong', { textContent:a.text }), el('span', { className:'date', textContent:now ? 'עכשיו' : showDay(a.date) })),
+    ...(named ? [el('div', { textContent:a.text })] : []),
+    el('div', { className:'acts' }, contact(c, message(c, a)), link('טופל', () => finish(c, a, after)), link('בעוד שבוע', () => later(c, a, after))));
+}
+function drawTodo(){
+  const t = today(), all = clients.flatMap(c => alertsFor(c, t).map(a => ({ c, a }))).sort((x, y) => x.a.date < y.a.date ? -1 : x.a.date > y.a.date ? 1 : 0);
+  const groups = [['לטיפול עכשיו', d => d <= t], ['ב-7 הימים הקרובים', d => d > t && d <= addDays(t, 7)], ['בהמשך החודש', d => d > addDays(t, 7) && d <= addDays(t, 30)]];
+  const parts = groups.flatMap(([name, test]) => { const g = all.filter(x => test(x.a.date)); return g.length ? [el('h2', { textContent:`${name} (${g.length})` }), ...g.map(x => alertBox(x.c, x.a, drawTodo, true))] : []; });
+  $('todo').replaceChildren(...(parts.length ? parts : [el('p', { className:'sheet', textContent:clients.length ? 'אין למי לפנות ב-30 הימים הקרובים.' : 'עוד אין לקוחות. לחץ "לקוח חדש" כדי להתחיל.' })]));
+}
+
+/* ---------- All clients ---------- */
+$('filter').append(new Option('כולם', ''), new Option('לקוחות', 's:לקוח'), new Option('מתעניינים', 's:מתעניין'));
+for (const [label, word, p] of [['לפי מוצר שיש','עם','+'],['לפי מוצר שלא רשום','בלי','-']]) $('filter').append(el('optgroup', { label }, ...TYPES.filter(t => t !== 'אחר').map(t => new Option(word + ' ' + t, p + ':' + t))));
+function visible(){
+  const q = $('q').value.trim().toLowerCase(), [how, what] = $('filter').value.split(':');
+  return clients.filter(c => {
+    const has = (c.products || []).some(p => p.type === what);
+    if (how === 's' && c.status !== what || how === '+' && !has || how === '-' && (has || c.status !== 'לקוח')) return false;
+    const digits = q.replace(/\D/g, '');
+    return !q || [c.name, c.email, ...(c.products || []).map(p => p.company)].join(' ').toLowerCase().includes(q) || digits.length > 2 && (c.phone || '').replace(/\D/g, '').includes(digits);
+  });
+}
+function drawAll(){
+  const v = visible(); $('count').textContent = `${v.length} מתוך ${clients.length}`;
+  $('list').replaceChildren(...v.map(c => el('article', { className:'item' },
+    el('div', { className:'bar' }, el('button', { type:'button', className:'who', textContent:c.name, onclick:() => openCard(c.id) }), el('span', { className:'tag', textContent:c.status })),
+    el('p', { className:'tag', textContent:(c.products || []).map(p => p.type).join(', ') || 'אין מוצרים רשומים' }))));
+}
+$('q').oninput = $('filter').onchange = drawAll;
+$('csv').onclick = () => {
+  const safe = v => { v = String(v ?? ''); return '"' + (/^[=+\-@]/.test(v) ? "'" + v : v).replace(/"/g, '""') + '"'; };
+  const rows = [['שם','טלפון','מייל','תאריך לידה','סטטוס','תעסוקה','שיחת שירות אחרונה','מוצרים','הערות'], ...visible().map(c => [c.name, c.phone, c.email, showDay(c.birth), c.status, c.job, showDay(c.review), (c.products || []).map(p => [p.type, p.company].filter(Boolean).join(' - ')).join('; '), c.notes])];
+  const url = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(safe).join(',')).join('\r\n')], { type:'text/csv' }));
+  el('a', { href:url, download:'clients.csv' }).click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+};
+let tabNow = 'todo';
+function tab(t){ tabNow = t; $('todo').hidden = t !== 'todo'; $('all').hidden = t !== 'all'; $('tabTodo').setAttribute('aria-selected', t === 'todo'); $('tabAll').setAttribute('aria-selected', t === 'all'); }
+function home(){ drawTodo(); drawAll(); tab(tabNow); show('home'); }
+$('tabTodo').onclick = () => tab('todo'); $('tabAll').onclick = () => tab('all');
+
+/* ---------- Client card ---------- */
+function openCard(id){
+  const c = clients.find(x => x.id === id), t = today(); if (!c) return home();
+  const again = () => openCard(id), info = [c.status, c.job, c.birth && 'נולד/ה ' + showDay(c.birth), c.review && 'שיחת שירות אחרונה ' + showDay(c.review)].filter(Boolean).join(' | ');
+  const alerts = alertsFor(c, t).filter(a => a.date <= addDays(t, 30)).sort((a, b) => a.date < b.date ? -1 : 1);
+  const note = el('input', { maxLength:300, placeholder:'למשל: דיברנו, ביקש הצעה' });
+  const sum = (c.products || []).reduce((s, p) => s + (Number(p.monthly) || 0), 0);
+  $('card').replaceChildren(link('חזרה', home),
+    el('div', { className:'sheet' }, el('div', { className:'bar' }, el('h1', { textContent:c.name }), link('עריכה', () => openEdit(c))), el('p', { className:'hint', textContent:info }), el('div', { className:'acts' }, contact(c)), ...(c.notes ? [el('p', { textContent:c.notes, style:'white-space:pre-wrap' })] : [])),
+    ...(alerts.length ? [el('h2', { textContent:'לטיפול' }), ...alerts.map(a => alertBox(c, a, again, false))] : []),
+    el('h2', { textContent:'מוצרים' }),
+    el('div', { className:'sheet' }, ...((c.products || []).length ? c.products.map(p => el('div', { className:'prod' }, el('strong', { textContent:[p.type, p.company].filter(Boolean).join(', ') }), el('div', { className:'tag', textContent:[p.monthly && `${p.monthly} ₪ לחודש`, p.start && 'מ-' + showDay(p.start), p.end && 'הטבה עד ' + showDay(p.end)].filter(Boolean).join(' | ') }))) : ['אין מוצרים רשומים']), ...(sum ? [el('p', { className:'hint', textContent:`סך הכול ${sum.toLocaleString('he-IL')} ₪ לחודש`, style:'margin:8px 0 0' })] : [])),
+    el('h2', { textContent:'היסטוריה' }),
+    el('div', { className:'sheet' }, el('form', { onsubmit:async e => { e.preventDefault(); if (!note.value.trim()) return; if (await change(c, () => {}, note.value.trim())) again(); } }, el('label', {}, 'תיעוד שיחה', note), el('button', { className:'btn alt', textContent:'הוספה', style:'margin:0 0 14px' })),
+      el('ul', { className:'log' }, ...(c.log || []).map(l => el('li', { textContent:`${showDay(l.d)}: ${l.t}` })))),
+    link('מחיקת הלקוח', async () => { if (!confirm(`למחוק את ${c.name} וכל ההיסטוריה? אי אפשר לשחזר.`)) return; try { await removeClient(id); toast('הלקוח נמחק'); home(); } catch (e) { toast(e.message); } }));
+  show('card');
+}
+
+/* ---------- Edit ---------- */
+let editing = null;
+const FIELDS = ['name','phone','email','birth','status','job','review','next','nextWhy','notes'];
+function productBox(p){
+  const f = el('fieldset', {}, el('legend', { textContent:'מוצר' }), el('div', { className:'grid' },
+    el('label', {}, 'סוג', el('select', { name:'type' }, ...TYPES.map(t => new Option(t, t)))), el('label', {}, 'חברה', el('input', { name:'company', maxLength:60 })),
+    el('label', {}, 'תשלום חודשי בש"ח', el('input', { name:'monthly', inputMode:'decimal', maxLength:10 })), el('label', {}, 'תאריך התחלה', el('input', { type:'date', name:'start' })),
+    el('label', {}, 'סיום הנחה או הטבה', el('input', { type:'date', name:'end' }))), link('הסרת המוצר', () => f.remove()));
+  f.pid = p.id || newId(); for (const n of ['type','company','monthly','start','end']) if (p[n]) f.querySelector(`[name=${n}]`).value = p[n];
+  return f;
+}
+function openEdit(c){
+  editing = c; $('editTitle').textContent = c ? 'עריכת לקוח' : 'לקוח חדש'; $('formErr').textContent = '';
+  for (const n of FIELDS) $('f_' + n).value = c ? c[n] || '' : n === 'status' ? 'לקוח' : '';
+  $('products').replaceChildren(...(c && c.products || []).map(productBox)); show('edit');
+}
+$('add').onclick = () => openEdit(null);
+$('cancelEdit').onclick = () => editing ? openCard(editing.id) : home();
+$('addProduct').onclick = () => $('products').append(productBox({}));
+$('form').onsubmit = async e => {
+  e.preventDefault(); const err = (m, id) => { $('formErr').textContent = m; if (id) $(id).focus(); };
+  const c = editing ? structuredClone(editing) : { id:newId(), created:today(), log:[{ d:today(), t:'הלקוח נוסף' }], done:{}, snooze:{} };
+  const before = c.next; for (const n of FIELDS) c[n] = $('f_' + n).value.trim();
+  if (!c.name) return err('חסר שם', 'f_name');
+  if (c.phone && !/^\d{9,15}$/.test(intl(c.phone))) return err('הטלפון לא תקין', 'f_phone');
+  if (c.birth > today()) return err('תאריך הלידה לא תקין', 'f_birth');
+  if (c.nextWhy && !c.next) return err('חסר תאריך לחזור ללקוח', 'f_next');
+  if (c.next !== before && c.snooze) delete c.snooze.next;
+  c.products = [...$('products').children].map(f => ({ id:f.pid, ...Object.fromEntries(['type','company','monthly','start','end'].map(n => [n, f.querySelector(`[name=${n}]`).value.trim()])) }));
+  if (c.products.some(p => p.monthly && !/^\d+(\.\d+)?$/.test(p.monthly))) return err('התשלום החודשי צריך להיות מספר');
+  $('save').disabled = true;
+  try { await saveClient(c); toast('נשמר'); openCard(c.id); } catch (x) { err(x.message); }
+  $('save').disabled = false;
+};
+
+/* ---------- Start ---------- */
+async function start(){
+  if (!SERVER) {
+    $('demo').hidden = false;
+    try { clients = JSON.parse(store.get('clientsDemo')); } catch { clients = demoClients(); saveDemo(); }
+    return home();
+  }
+  $('logout').hidden = false;
+  if (!key) return show('login');
+  try { clients = await api('list'); home(); }
+  catch (e) { if (e.code === 'key') { key = ''; store.set('clientsKey', ''); } show('login'); $('loginErr').textContent = e.message; }
+}
+$('reset').onclick = () => { if (confirm('לחזור לנתוני ההדגמה המקוריים?')) { store.set('clientsDemo', ''); start(); } };
+$('logout').onclick = () => { key = ''; clients = []; store.set('clientsKey', ''); show('login'); };
+$('loginForm').onsubmit = e => { e.preventDefault(); $('loginErr').textContent = ''; key = $('key').value.trim(); $('key').value = ''; store.set('clientsKey', key); show('loading'); start(); };
+start();
+</script>
+</body>
+</html>
