@@ -47,10 +47,15 @@ legend{font-weight:700;padding:0 6px}
 .log{margin:0;padding:0 18px 0 0;font-size:15px}
 .err{color:var(--bad);font-weight:600}
 #toast{position:fixed;inset:auto 16px 20px;max-width:460px;margin:auto;background:var(--ink);color:#fff;padding:12px 16px;border-radius:6px;text-align:center;z-index:9}
+.crumbs{display:flex;flex-wrap:wrap;gap:2px 8px;margin:-10px 0 14px;font-size:16px}
+.crumbs a,.crumbs span{padding:8px 0}
+.crumbs a{color:var(--pen)}
+.crumbs>*+*::before{content:"‹";display:inline-block;margin-left:8px;color:var(--muted)}
 </style>
 </head>
 <body>
 <main>
+<nav class="crumbs" id="crumbs" aria-label="ניווט" hidden></nav>
 <div class="demo" id="demo" hidden><strong>מצב הדגמה.</strong> כל הלקוחות כאן מומצאים, והשינויים נשמרים רק בדפדפן הזה. לא להכניס פרטים של לקוחות אמיתיים. <button class="link" id="reset" type="button" style="padding:0">איפוס ההדגמה</button></div>
 
 <section id="loading"><p class="hint" role="status">טוען...</p></section>
@@ -136,7 +141,25 @@ const TYPES = ['ביטוח חיים','ביטוח חיים למשכנתא','בי�
 const $ = id => document.getElementById(id);
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
-const show = id => { ['loading','login','home','card','edit'].forEach(s => $(s).hidden = s !== id); scrollTo(0, 0); };
+/* Path at the top of the page. Each step: [text, address or function]; the last one is where you are now.
+   For a new level between the home page and this tool, add it to ROOT, for example ['ביטוח', '/insurance/'] */
+const ROOT = [['כל הכלים', '/']];
+function crumbs(...steps){
+  $('crumbs').hidden = !steps.length;
+  $('crumbs').replaceChildren(...[...ROOT, ...steps].map(([text, to], i, all) => {
+    if (i === all.length - 1) { const s = document.createElement('span'); s.textContent = text; s.setAttribute('aria-current', 'page'); return s; }
+    const a = document.createElement('a'); a.textContent = text; a.href = typeof to === 'string' ? to : '#';
+    if (typeof to === 'function') a.onclick = e => { e.preventDefault(); to(); };
+    return a;
+  }));
+}
+const TOOL = 'מעקב לקוחות';
+const show = (id, name) => {
+  ['loading','login','home','card','edit'].forEach(s => $(s).hidden = s !== id); scrollTo(0, 0);
+  if (id === 'card') crumbs([TOOL, home], [name]);
+  else if (id === 'edit') crumbs([TOOL, () => { if (confirm('לצאת בלי לשמור?')) home(); }], [name]);
+  else crumbs([TOOL]);
+};
 const store = {
   get(k){ try { return localStorage.getItem(k) || ''; } catch { return ''; } },
   set(k, v){ try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} }
@@ -257,7 +280,7 @@ function openCard(id){
   const alerts = alertsFor(c, t).filter(a => a.date <= addDays(t, 30)).sort((a, b) => a.date < b.date ? -1 : 1);
   const note = el('input', { maxLength:300, placeholder:'למשל: דיברנו, ביקש הצעה' });
   const sum = (c.products || []).reduce((s, p) => s + (Number(p.monthly) || 0), 0);
-  $('card').replaceChildren(link('חזרה', home),
+  $('card').replaceChildren(
     el('div', { className:'sheet' }, el('div', { className:'bar' }, el('h1', { textContent:c.name }), link('עריכה', () => openEdit(c))), el('p', { className:'hint', textContent:info }), el('div', { className:'acts' }, contact(c)), ...(c.notes ? [el('p', { textContent:c.notes, style:'white-space:pre-wrap' })] : [])),
     ...(alerts.length ? [el('h2', { textContent:'לטיפול' }), ...alerts.map(a => alertBox(c, a, again, false))] : []),
     el('h2', { textContent:'מוצרים' }),
@@ -266,7 +289,7 @@ function openCard(id){
     el('div', { className:'sheet' }, el('form', { onsubmit:async e => { e.preventDefault(); if (!note.value.trim()) return; if (await change(c, () => {}, note.value.trim())) again(); } }, el('label', {}, 'תיעוד שיחה', note), el('button', { className:'btn alt', textContent:'הוספה', style:'margin:0 0 14px' })),
       el('ul', { className:'log' }, ...(c.log || []).map(l => el('li', { textContent:`${showDay(l.d)}: ${l.t}` })))),
     link('מחיקת הלקוח', async () => { if (!confirm(`למחוק את ${c.name} וכל ההיסטוריה? אי אפשר לשחזר.`)) return; try { await removeClient(id); toast('הלקוח נמחק'); home(); } catch (e) { toast(e.message); } }));
-  show('card');
+  show('card', c.name);
 }
 
 /* ---------- Edit ---------- */
@@ -283,7 +306,7 @@ function productBox(p){
 function openEdit(c){
   editing = c; $('editTitle').textContent = c ? 'עריכת לקוח' : 'לקוח חדש'; $('formErr').textContent = '';
   for (const n of FIELDS) $('f_' + n).value = c ? c[n] || '' : n === 'status' ? 'לקוח' : '';
-  $('products').replaceChildren(...(c && c.products || []).map(productBox)); show('edit');
+  $('products').replaceChildren(...(c && c.products || []).map(productBox)); show('edit', c ? 'עריכת ' + c.name : 'לקוח חדש');
 }
 $('add').onclick = () => openEdit(null);
 $('cancelEdit').onclick = () => editing ? openCard(editing.id) : home();
@@ -319,6 +342,7 @@ async function start(){
 $('reset').onclick = () => { if (confirm('לחזור לנתוני ההדגמה המקוריים?')) { store.set('clientsDemo', ''); start(); } };
 $('logout').onclick = () => { key = ''; clients = []; store.set('clientsKey', ''); show('login'); };
 $('loginForm').onsubmit = e => { e.preventDefault(); $('loginErr').textContent = ''; key = $('key').value.trim(); $('key').value = ''; store.set('clientsKey', key); show('loading'); start(); };
+window.addEventListener('beforeunload', e => { if (!$('edit').hidden) e.preventDefault(); });
 start();
 </script>
 </body>
