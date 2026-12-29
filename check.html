@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>בדיקה עצמית: ביטוח חיים ודמי ניהול</title>
+<meta name="description" content="שתי בדיקות קצרות: כמה כסף המשפחה תצטרך, וכמה עולים דמי הניהול בפנסיה. בלי הרשמה.">
+<style>
+:root{color-scheme:light;--ink:#16213a;--muted:#5a6478;--line:#cdd4e0;--bg:#e9edf3;--paper:#fff;--pen:#1c3fa8;--gap:#a8431c;--ok:#17694a;--bad:#a82a1c}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.55 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+main{max-width:620px;margin:0 auto;padding:24px 16px 70px}
+h1{font-size:30px;line-height:1.2;margin:0 0 8px;text-wrap:balance}
+h2{font-size:21px;line-height:1.3;margin:0 0 12px}
+p{margin:0 0 12px}
+.hint{color:var(--muted);font-size:16px}
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:20px 18px;margin:16px 0}
+label{display:block;font-weight:600;margin-bottom:14px}
+label small{display:block;font-weight:400;color:var(--muted);font-size:15px}
+input[type=text],input[type=tel],input[type=number]{display:block;width:100%;margin-top:5px;padding:11px 12px;font:inherit;font-weight:400;color:inherit;background:#fff;border:1px solid #939db0;border-radius:6px}
+input[type=tel]{direction:ltr;text-align:right}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:400}
+.check input{width:21px;height:21px;margin:4px 0 0;flex:none;accent-color:var(--pen)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-items:end}
+@media(max-width:430px){.grid{grid-template-columns:1fr}}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0}
+.pick button{min-height:74px;padding:10px 12px;font:inherit;font-weight:700;line-height:1.3;color:var(--pen);background:var(--paper);border:1px solid #939db0;border-radius:8px;cursor:pointer}
+.pick button[aria-pressed=true]{background:var(--pen);border-color:var(--pen);color:#fff}
+.btn{display:block;width:100%;min-height:52px;padding:12px 16px;margin-top:10px;font:inherit;font-weight:700;text-align:center;text-decoration:none;border-radius:8px;border:1px solid var(--pen);background:var(--pen);color:#fff;cursor:pointer}
+.btn.alt{background:#fff;color:var(--pen)}
+.big{font-size:40px;font-weight:800;line-height:1.15;margin:4px 0 6px;font-variant-numeric:tabular-nums}
+.big.gap{color:var(--gap)}.big.ok{color:var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:16px;margin:14px 0 4px}
+td{padding:7px 0;border-top:1px solid var(--line)}
+td:last-child{text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.sum td{font-weight:700;border-top:2px solid var(--ink)}
+.err{color:var(--bad);font-weight:600}
+.crumbs{margin:-10px 0 14px;font-size:16px}
+a{color:var(--pen)}
+.btn:not(.alt){color:#fff}
+:focus-visible{outline:3px solid #7d9bf0;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+
+<section id="setup" hidden>
+  <nav class="crumbs" aria-label="ניווט"><a href="/">כל הכלים</a> ‹ <span aria-current="page">דף בדיקה ללקוחות</span></nav>
+  <h1>הדף שמביא אליכם פניות</h1>
+  <p class="hint">ממלאים פעם אחת ומקבלים קישור אישי. מי שנכנס אליו עושה בדיקה קצרה ויכול לפנות אליכם בוואטסאפ.</p>
+  <form class="sheet" id="setupForm" novalidate>
+    <label>השם שיוצג<input type="text" id="aName" maxlength="60" placeholder="למשל: דנה לוי, סוכנת ביטוח"></label>
+    <label>טלפון לוואטסאפ<input type="tel" id="aPhone" placeholder="050-0000000"></label>
+    <label>מספר רישיון (לא חובה)<input type="text" id="aLic" maxlength="20" inputmode="numeric"></label>
+    <button class="btn">יצירת הקישור שלי</button><p class="err" id="aErr" role="alert"></p>
+  </form>
+  <div class="sheet" id="ready" hidden>
+    <h2>הקישור מוכן</h2>
+    <label>הקישור<input type="text" id="out" readonly dir="ltr"></label>
+    <button class="btn" type="button" id="copy">העתקת הקישור</button>
+    <a class="btn alt" id="share" target="_blank" rel="noopener">שיתוף בוואטסאפ</a>
+    <a class="btn alt" id="preview" target="_blank" rel="noopener">ככה הלקוח רואה את זה</a>
+  </div>
+</section>
+
+<section id="visitor" hidden>
+  <h1>שתי בדיקות קצרות על הכסף של המשפחה</h1>
+  <p class="hint">בלי הרשמה. המספרים שתכניסו נשארים במכשיר שלכם ולא נשמרים.</p>
+  <div class="pick"><button type="button" id="pLife" aria-pressed="true">למשפחה שלי יהיה מספיק?</button><button type="button" id="pFee" aria-pressed="false">כמה עולים לי דמי הניהול?</button></div>
+
+  <form id="life" class="sheet" novalidate>
+    <h2>אם אחד ההורים לא יהיה, כמה כסף יחסר?</h2>
+    <p class="hint">המספרים כאן הם דוגמה. החליפו אותם במספרים שלכם.</p>
+    <label>הוצאות המשפחה בחודש, בש"ח<input type="number" id="l_exp" inputmode="numeric" min="0" max="500000" value="16000"></label>
+    <label>הכנסה חודשית שתישאר, בש"ח<small>שכר של בן או בת הזוג, קצבת שאירים מהפנסיה ומביטוח לאומי</small><input type="number" id="l_inc" inputmode="numeric" min="0" max="500000" value="11000"></label>
+    <label>לכמה שנים המשפחה תצטרך עזרה?<small>למשל, עד שהילד הקטן יהיה עצמאי</small><input type="number" id="l_years" inputmode="numeric" min="0" max="60" value="15"></label>
+    <label>הלוואות וחובות, בש"ח<small>משכנתא רק אם אין לה ביטוח חיים נפרד</small><input type="number" id="l_debt" inputmode="numeric" min="0" max="50000000" value="50000"></label>
+    <div class="grid"><label>חסכונות זמינים, בש"ח<input type="number" id="l_save" inputmode="numeric" min="0" max="50000000" value="100000"></label>
+    <label>ביטוח חיים שכבר יש, בש"ח<input type="number" id="l_ins" inputmode="numeric" min="0" max="50000000" value="300000"></label></div>
+  </form>
+
+  <form id="fee" class="sheet" novalidate hidden>
+    <h2>כמה דמי הניהול שווים עד הפרישה?</h2>
+    <p class="hint">המספרים כאן הם דוגמה. את שלכם תמצאו בדוח השנתי או הרבעוני של הקרן.</p>
+    <div class="grid"><label>הגיל שלכם<input type="number" id="f_age" inputmode="numeric" min="18" max="80" value="40"></label>
+    <label>גיל פרישה מתוכנן<input type="number" id="f_ret" inputmode="numeric" min="19" max="85" value="67"></label>
+    <label>כמה כבר נחסך, בש"ח<input type="number" id="f_bal" inputmode="numeric" min="0" max="50000000" value="250000"></label>
+    <label>הפקדה חודשית כוללת, בש"ח<input type="number" id="f_dep" inputmode="numeric" min="0" max="200000" value="2500"></label></div>
+    <h2 style="font-size:18px">מה אתם משלמים היום</h2>
+    <div class="grid"><label>מההפקדה, באחוזים<input type="number" id="f_d1" inputmode="decimal" step="0.01" min="0" max="10" value="3"></label>
+    <label>מהחיסכון, באחוזים לשנה<input type="number" id="f_b1" inputmode="decimal" step="0.01" min="0" max="3" value="0.3"></label></div>
+    <h2 style="font-size:18px">למה משווים</h2>
+    <div class="grid"><label>מההפקדה, באחוזים<input type="number" id="f_d2" inputmode="decimal" step="0.01" min="0" max="10" value="1"></label>
+    <label>מהחיסכון, באחוזים לשנה<input type="number" id="f_b2" inputmode="decimal" step="0.01" min="0" max="3" value="0.15"></label></div>
+    <label>תשואה שנתית משוערת, באחוזים<small>אחרי אינפלציה. זו הנחה, לא הבטחה</small><input type="number" id="f_r" inputmode="decimal" step="0.1" min="-5" max="12" value="3"></label>
+  </form>
+
+  <div class="sheet" id="result" aria-live="polite"></div>
+
+  <div class="sheet">
+    <h2 id="agentTitle"></h2>
+    <p>המספר הזה הוא נקודת התחלה. בשיחה קצרה אפשר לבדוק מה כבר יש לכם ומה באמת חסר.</p>
+    <label class="check"><input type="checkbox" id="attach" checked><span>לצרף את התוצאה להודעה</span></label>
+    <a class="btn" id="wa" target="_blank" rel="noopener">פנייה בוואטסאפ</a>
+    <p class="hint" style="margin:10px 0 0">ההודעה תיפתח אצלכם, ותוכלו לערוך אותה לפני השליחה.</p>
+  </div>
+  <p class="hint">הבדיקה היא הערכה כללית לפי המספרים שהזנתם. היא אינה ייעוץ ביטוחי, פנסיוני או מס, ואינה מחליפה בדיקה אישית אצל בעל רישיון. אל תבטלו או תעבירו ביטוח או חיסכון רק על סמך התוצאה.</p>
+  <p class="hint" id="lic"></p>
+</section>
+</main>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const money = n => Math.round(n).toLocaleString('he-IL') + ' ₪';
+const rounded = n => { const step = n >= 1e6 ? 10000 : n >= 1e5 ? 5000 : 1000; return Math.round(n / step) * step; };
+const store = { get(k){ try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set(k, v){ try { localStorage.setItem(k, v); } catch {} } };
+function el(tag, props = {}, ...kids){ const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; }
+function intl(v){ let d = v.replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('9720')) d = '972' + d.slice(4); return d.startsWith('0') ? '972' + d.slice(1) : d; }
+
+/* ---------- Calculations ---------- */
+// Today's prices. Assumes money set aside grows only with inflation.
+function lifeNeed(v){
+  const income = Math.max(v.exp - v.inc, 0) * 12 * v.years;
+  return { income, need: income + v.debt, have: v.save + v.ins, gap: income + v.debt - v.save - v.ins };
+}
+// Month by month: deposit less its fee, growth, then a twelfth of the yearly fee on the balance.
+function pot(v, depFee, balFee){
+  const growth = Math.pow(1 + v.r / 100, 1 / 12); let sum = v.bal;
+  for (let m = 0; m < (v.ret - v.age) * 12; m++) sum = (sum + v.dep * (1 - depFee / 100)) * growth * (1 - balFee / 1200);
+  return sum;
+}
+
+/* ---------- Screen ---------- */
+let agent = null, mode = 'life', summary = '';
+function read(form){
+  const out = {};
+  for (const i of $(form).querySelectorAll('input')) {
+    const n = i.value.trim() === '' ? NaN : Number(i.value), ok = Number.isFinite(n) && n >= Number(i.min) && n <= Number(i.max);
+    i.setAttribute('aria-invalid', !ok);
+    if (!ok) { const label = i.parentNode.firstChild.textContent; return { error:`בדקו את השדה "${label}": מספר בין ${Number(i.min).toLocaleString('he-IL')} ל-${Number(i.max).toLocaleString('he-IL')}` }; }
+    out[i.id.slice(2)] = n;
+  }
+  return out;
+}
+const row = (a, b, sum) => el('tr', { className:sum ? 'sum' : '' }, el('td', { textContent:a }), el('td', { textContent:b }));
+function draw(){
+  const v = read(mode); let parts; summary = '';
+  if (!v.error && mode === 'fee' && v.ret <= v.age) v.error = 'גיל הפרישה צריך להיות גבוה מהגיל שלכם';
+  if (v.error) parts = [el('p', { className:'err', textContent:v.error })];
+  else if (mode === 'life') {
+    const r = lifeNeed(v), gap = rounded(Math.abs(r.gap)), short = r.gap > 0 && gap > 0;
+    parts = [el('div', { textContent:short ? 'לפי המספרים האלה, למשפחה יחסרו בערך' : 'לפי המספרים האלה, אין פער' }), el('div', { className:'big ' + (short ? 'gap' : 'ok'), textContent:short ? money(gap) : 'יש כיסוי' }),
+      el('table', {}, row(`השלמת הכנסה ל-${v.years} שנים`, money(r.income)), row('הלוואות וחובות', money(v.debt)), row('סך הכול צריך', money(r.need), true), row('חסכונות וביטוח קיים', money(r.have))),
+      el('p', { className:'hint', textContent:'החישוב במחירים של היום, בהנחה שהכסף רק שומר על ערכו.' })];
+    summary = short ? `בבדיקה יצא שלמשפחה עלולים לחסור בערך ${money(gap)}.` : 'בבדיקה לא יצא פער, ואשמח לוודא שזה נכון.';
+  } else {
+    const now = pot(v, v.d1, v.b1), other = pot(v, v.d2, v.b2), diff = other - now, d = rounded(Math.abs(diff));
+    parts = [el('div', { textContent:d === 0 ? 'בין שתי האפשרויות' : `הבדל עד גיל ${v.ret}, בערך` }), el('div', { className:'big ' + (diff > 0 && d ? 'gap' : 'ok'), textContent:d === 0 ? 'אין הבדל משמעותי' : money(d) }),
+      el('p', { textContent:d === 0 ? '' : diff > 0 ? 'זה הסכום שדמי הניהול הנוכחיים עולים לכם יותר מהאפשרות השנייה.' : 'אתם כבר משלמים פחות מהאפשרות שהשוויתם אליה.' }),
+      el('table', {}, row('חיסכון צפוי עם מה שיש היום', money(Math.round(now / 1000) * 1000)), row('חיסכון צפוי באפשרות השנייה', money(Math.round(other / 1000) * 1000))),
+      el('p', { className:'hint', textContent:'דמי ניהול הם רק חלק מהתמונה. חשוב לבדוק גם תשואות, כיסוי ביטוחי, זכויות ותק ושירות לפני שמשנים משהו.' })];
+    summary = d && diff > 0 ? `בבדיקה יצא שדמי הניהול שלי עשויים לעלות לי בערך ${money(d)} עד גיל ${v.ret}.` : 'בדקתי את דמי הניהול שלי ואשמח לעבור עליהם יחד.';
+  }
+  $('result').replaceChildren(...parts); drawLink();
+}
+function drawLink(){
+  const text = `היי, הגעתי דרך הבדיקה העצמית ${mode === 'life' ? 'על ביטוח חיים' : 'על דמי ניהול'} ואשמח לדבר.` + ($('attach').checked && summary ? '\n' + summary : '');
+  $('wa').href = `https://wa.me/${agent.p}?text=${encodeURIComponent(text)}`;
+}
+function choose(m){ mode = m; $('life').hidden = m !== 'life'; $('fee').hidden = m !== 'fee'; $('pLife').setAttribute('aria-pressed', m === 'life'); $('pFee').setAttribute('aria-pressed', m === 'fee'); draw(); }
+$('pLife').onclick = () => choose('life'); $('pFee').onclick = () => choose('fee');
+$('life').oninput = $('fee').oninput = draw; $('attach').onchange = drawLink;
+$('life').onsubmit = $('fee').onsubmit = e => { e.preventDefault(); $('result').scrollIntoView({ behavior:'smooth', block:'center' }); };
+
+/* ---------- Personal link ---------- */
+$('setupForm').onsubmit = e => {
+  e.preventDefault(); const n = $('aName').value.trim(), p = intl($('aPhone').value), l = $('aLic').value.trim();
+  $('ready').hidden = true; $('aErr').textContent = '';
+  if (!n) return void ($('aErr').textContent = 'חסר שם');
+  if (!/^\d{9,15}$/.test(p)) return void ($('aErr').textContent = 'הטלפון לא תקין');
+  store.set('checkAgent', JSON.stringify({ n, p:$('aPhone').value, l }));
+  const url = location.href.split('#')[0] + '#' + new URLSearchParams({ n, p, ...(l && { l }) });
+  $('out').value = url; $('preview').href = url;
+  $('share').href = 'https://wa.me/?text=' + encodeURIComponent('שתי בדיקות קצרות, בלי הרשמה: האם למשפחה יש מספיק כיסוי, וכמה באמת עולים דמי הניהול בפנסיה.\n' + url);
+  $('ready').hidden = false; $('ready').scrollIntoView({ block:'start' });
+};
+$('out').onfocus = () => $('out').select();
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('out').value); $('copy').textContent = 'הקישור הועתק'; setTimeout(() => $('copy').textContent = 'העתקת הקישור', 2500); } catch { $('out').focus(); } };
+
+function route(){
+  const q = new URLSearchParams(location.hash.slice(1)), n = (q.get('n') || '').slice(0, 60), p = q.get('p') || '';
+  agent = n && /^\d{9,15}$/.test(p) ? { n, p } : null;
+  $('visitor').hidden = !agent; $('setup').hidden = !!agent;
+  if (agent) { $('agentTitle').textContent = 'רוצים לעבור על זה עם ' + n + '?'; const l = (q.get('l') || '').slice(0, 20); $('lic').textContent = n + (l ? ', מספר רישיון ' + l : ''); choose(mode); }
+  else { try { const s = JSON.parse(store.get('checkAgent')); $('aName').value = s.n; $('aPhone').value = s.p; $('aLic').value = s.l; } catch {} }
+  scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>
