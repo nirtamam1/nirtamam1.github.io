@@ -80,6 +80,23 @@ legend{font-weight:700;padding:0 6px}
 
 <section id="card" hidden></section>
 
+<section id="summary" hidden><form class="sheet" id="sumForm" novalidate>
+  <h1 style="margin-bottom:4px">סיכום פגישה</h1><p class="hint" id="sumWho"></p>
+  <div class="grid"><label>תאריך<input type="date" id="s_d"></label><label>איך נפגשתם<select id="s_how"><option>פגישה</option><option>שיחת טלפון</option><option>שיחת וידאו</option></select></label></div>
+  <label>נושאים שעלו<input id="s_topics" maxlength="300"></label><div class="acts" id="topicPicks" style="margin:-8px -8px 8px 0"></div>
+  <label>מה הלקוח ביקש<textarea id="s_asked" maxlength="1200"></textarea></label>
+  <label>מה הוצע<textarea id="s_offered" maxlength="1200"></textarea></label>
+  <label>מה הוחלט<textarea id="s_decided" maxlength="1200"></textarea></label>
+  <label>מה הלקוח בחר לא לקדם כרגע<textarea id="s_declined" maxlength="1200" placeholder="חשוב לתעד גם את זה"></textarea></label>
+  <label>המשך טיפול<textarea id="s_todo" maxlength="1200" placeholder="מי עושה מה ועד מתי"></textarea></label>
+  <label>תזכורת להמשך (לא חובה)<input type="date" id="s_next"></label>
+  <label style="display:flex;gap:10px;font-weight:400"><input type="checkbox" id="s_review" style="width:21px;height:21px;margin:3px 0 0;flex:none"><span>זו הייתה שיחת השירות השנתית</span></label>
+  <p class="hint">לא לרשום כאן מידע רפואי. הלקוח יראה את הסיכום אם תשלחו אותו לחתימה.</p>
+  <button class="btn" id="sumSign" value="sign">שמירה והמשך לחתימה</button>
+  <button class="btn alt" id="sumSave" value="save">שמירה בלבד</button>
+  <p class="err" id="sumErr" role="alert"></p>
+</form></section>
+
 <section id="edit" hidden><button class="link" id="cancelEdit" type="button">חזרה בלי לשמור</button>
 <form class="sheet" id="form" novalidate>
   <h1 id="editTitle" style="margin-bottom:14px"></h1>
@@ -155,9 +172,10 @@ function crumbs(...steps){
 }
 const TOOL = 'מעקב לקוחות';
 const show = (id, name) => {
-  ['loading','login','home','card','edit'].forEach(s => $(s).hidden = s !== id); scrollTo(0, 0);
+  ['loading','login','home','card','summary','edit'].forEach(s => $(s).hidden = s !== id); scrollTo(0, 0);
   if (id === 'card') crumbs([TOOL, home], [name]);
   else if (id === 'edit') crumbs([TOOL, () => { if (confirm('לצאת בלי לשמור?')) home(); }], [name]);
+  else if (id === 'summary') crumbs([TOOL, () => { if (confirm('לצאת בלי לשמור?')) home(); }], [name, () => { if (confirm('לצאת בלי לשמור?')) openCard(meetingFor.id); }], ['סיכום פגישה']);
   else crumbs([TOOL]);
 };
 const store = {
@@ -290,6 +308,8 @@ function openCard(id){
   $('card').replaceChildren(
     el('div', { className:'sheet' }, el('div', { className:'bar' }, el('h1', { textContent:c.name }), link('עריכה', () => openEdit(c))), el('p', { className:'hint', textContent:info }), el('div', { className:'acts' }, contact(c)), ...(c.notes ? [el('p', { textContent:c.notes, style:'white-space:pre-wrap' })] : [])),
     ...(alerts.length ? [el('h2', { textContent:'לטיפול' }), ...alerts.map(a => alertBox(c, a, again, false))] : []),
+    el('button', { type:'button', className:'btn', textContent:'סיכום פגישה חדש', onclick:() => openSummary(c) }),
+    ...((c.meetings || []).length ? [el('h2', { textContent:'סיכומי פגישות' }), ...c.meetings.map(m => meetingBox(c, m, again))] : []),
     el('h2', { textContent:c.next ? 'שינוי התזכורת' : 'תזכורת חדשה' }), reminder(c, again),
     el('h2', { textContent:'מוצרים' }),
     el('div', { className:'sheet' }, ...((c.products || []).length ? c.products.map(p => el('div', { className:'prod' }, el('strong', { textContent:[p.type, p.company].filter(Boolean).join(', ') }), el('div', { className:'tag', textContent:[p.monthly && `${p.monthly} ₪ לחודש`, p.start && 'מ-' + showDay(p.start), p.end && 'הטבה עד ' + showDay(p.end)].filter(Boolean).join(' | ') }))) : ['אין מוצרים רשומים']), ...(sum ? [el('p', { className:'hint', textContent:`סך הכול ${sum.toLocaleString('he-IL')} ₪ לחודש`, style:'margin:8px 0 0' })] : [])),
@@ -299,6 +319,51 @@ function openCard(id){
     link('מחיקת הלקוח', async () => { if (!confirm(`למחוק את ${c.name} וכל ההיסטוריה? אי אפשר לשחזר.`)) return; try { await removeClient(id); toast('הלקוח נמחק'); home(); } catch (e) { toast(e.message); } }));
   show('card', c.name);
 }
+
+/* ---------- Meeting summary ---------- */
+const SIGN_TOOL = '/auto_sign/';
+const PARTS = [['asked','מה הלקוח ביקש'],['offered','מה הוצע'],['decided','מה הוחלט'],['declined','מה הלקוח בחר לא לקדם כרגע'],['todo','המשך טיפול']];
+let meetingFor = null;
+function openSummary(c){
+  meetingFor = c; $('sumForm').reset(); $('sumErr').textContent = ''; $('sumWho').textContent = c.name; $('s_d').value = $('s_d').max = today(); $('s_next').min = today();
+  const topics = [...new Set((c.products || []).map(p => p.type))];
+  $('topicPicks').replaceChildren(...topics.map(t => link('+ ' + t, () => { const now = $('s_topics').value.split(',').map(x => x.trim()).filter(Boolean); if (!now.includes(t)) $('s_topics').value = [...now, t].join(', '); })));
+  show('summary', c.name);
+}
+function summaryText(c, m){
+  return [`לקוח: ${c.name}`, `תאריך: ${showDay(m.d)}`, `אופן המפגש: ${m.how}`, ...(m.topics ? [`נושאים: ${m.topics}`] : []),
+    ...PARTS.filter(([k]) => m[k]).map(([k, title]) => `\n${title}:\n${m[k]}`),
+    '\nהסיכום משקף את עיקרי השיחה. אם משהו אינו מדויק, יש לפנות אלינו לפני החתימה.',
+    'הסיכום אינו מחליף מסמך הנמקה, טופס הצטרפות או כל מסמך אחר שנדרש לפי דין.'].join('\n');
+}
+// Both tools are on the same site, so the draft passes through this browser only
+function toSign(c, m){
+  store.set('signDraft', JSON.stringify({ at:Date.now(), title:`סיכום פגישה ${showDay(m.d)}`, body:summaryText(c, m), name:c.name, phone:c.phone || '', email:c.email || '' }));
+  location.href = SIGN_TOOL;
+}
+function meetingBox(c, m, after){
+  return el('details', { className:'item' }, el('summary', { style:'cursor:pointer;padding-bottom:6px' }, el('strong', { textContent:`${showDay(m.d)}, ${m.how}` }), m.topics ? ': ' + m.topics : ''),
+    el('p', { textContent:summaryText(c, m), style:'white-space:pre-wrap;overflow-wrap:anywhere' }),
+    el('div', { className:'acts' }, link('שליחה לחתימה', () => toSign(c, m)),
+      link('העתקה', async () => { try { await navigator.clipboard.writeText(summaryText(c, m)); toast('הסיכום הועתק'); } catch { toast('ההעתקה נחסמה בדפדפן'); } }),
+      link('מחיקה', async () => { if (confirm('למחוק את הסיכום?') && await change(c, x => { x.meetings = x.meetings.filter(y => y.id !== m.id); }, 'נמחק סיכום פגישה מ-' + showDay(m.d))) after(); })));
+}
+$('sumForm').onsubmit = async e => {
+  e.preventDefault(); const sign = !e.submitter || e.submitter.value === 'sign', v = k => $('s_' + k).value.trim(), c = meetingFor;
+  const m = { id:newId(), d:v('d'), how:v('how'), topics:v('topics') }; for (const [k] of PARTS) m[k] = v(k);
+  if (!m.d) return void ($('sumErr').textContent = 'חסר תאריך');
+  if (!PARTS.some(([k]) => m[k])) { $('sumErr').textContent = 'צריך למלא לפחות חלק אחד בסיכום'; return $('s_asked').focus(); }
+  if (JSON.stringify(c).length + JSON.stringify(m).length > 42000) return void ($('sumErr').textContent = 'יש יותר מדי סיכומים בכרטיס הזה. מחקו סיכום ישן שכבר נחתם.');
+  $('sumSign').disabled = $('sumSave').disabled = true;
+  const n = await change(c, x => {
+    x.meetings = [m, ...(x.meetings || [])].sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
+    if ($('s_review').checked && !(x.review > m.d)) x.review = m.d;
+    if (v('next')) { x.next = v('next'); x.nextWhy = 'המשך טיפול מפגישה ב-' + showDay(m.d); if (x.snooze) delete x.snooze.next; }
+  }, `סיכום פגישה (${m.how})`);
+  $('sumSign').disabled = $('sumSave').disabled = false;
+  if (!n) return void ($('sumErr').textContent = 'הסיכום לא נשמר. נסו שוב.');
+  openCard(n.id); if (sign) toSign(n, m); else toast('הסיכום נשמר');
+};
 
 function reminder(c, after){
   const why = el('input', { maxLength:120, value:c.nextWhy || '', placeholder:'למשל: לבדוק הצעה חדשה' }), day = el('input', { type:'date', value:c.next || '', min:today() });
@@ -368,7 +433,7 @@ $('loginForm').onsubmit = e => {
   if (!$('key').value.trim()) return void ($('loginErr').textContent = 'חסר מפתח ניהול');
   SERVER = url; key = $('key').value.trim(); $('key').value = ''; store.set('clientsServer', url); store.set('clientsKey', key); show('loading'); start();
 };
-window.addEventListener('beforeunload', e => { if (!$('edit').hidden) e.preventDefault(); });
+window.addEventListener('beforeunload', e => { if (!$('edit').hidden || !$('summary').hidden) e.preventDefault(); });
 start();
 </script>
 </body>
