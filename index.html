@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <title>מסודר</title>
-<meta name="description" content="כלים קטנים למסמכים, ללקוחות ולזמן.">
+<meta name="description" content="כלים קטנים למסמכים, ללקוחות ולפרויקטים.">
 <link rel="stylesheet" href="kit.css">
 <style>
 /* Change the three folder colors here */
@@ -34,7 +34,7 @@ h2{display:inline-block;margin:0 14px 0 0;padding:7px 20px 6px;background:var(--
 <body>
 <main>
   <header>
-    <div><h1>מסודר</h1><p class="lead">כלים קטנים למסמכים, ללקוחות ולזמן.</p></div>
+    <div><h1>מסודר</h1><p class="lead">כלים קטנים למסמכים, ללקוחות ולפרויקטים.</p></div>
     <label>מה צריך לעשות?<input type="search" id="find" placeholder="למשל: לחבר, לחתום, חג" autocomplete="off"></label>
   </header>
 
@@ -62,8 +62,9 @@ h2{display:inline-block;margin:0 14px 0 0;padding:7px 20px 6px;background:var(--
   </section>
 
   <section class="time">
-  <h2>זמן</h2>
+  <h2>זמן ופרויקטים</h2>
   <div class="tools">
+    <a href="/projects.html" data-words="משימות באג באגים גאנט gantt bug סטטוס לוח פרויקט פרוייקט"><strong>ניהול פרויקטים</strong>משימות, באגים, גרף וגאנט</a>
     <a href="/clock.html" data-words="שעות חיוב טיימר דוח"><strong>שעון עבודה</strong>שעות לפי לקוח ודוח לחיוב</a>
     <a href="/deadlines.html" data-words="תאריך ימים חג שבת פגרה מועד"><strong>מחשבון מועדים</strong>ימים, שבתות וחגים</a>
   </div>
@@ -90,7 +91,7 @@ document.getElementById('find').oninput = e => {
   const q = e.target.value.trim().split(/\s+/).filter(Boolean); let any = false;
   document.querySelectorAll('.tools').forEach(g => {
     let some = false;
-    for (const a of g.children) { const text = a.textContent + ' ' + (a.dataset.words || ''), ok = q.every(w => text.includes(w)); a.classList.toggle('off', !ok); some ||= ok && !a.hidden; }
+    for (const a of g.children) { const text = (a.textContent + ' ' + (a.dataset.words || '')).toLowerCase(), ok = q.every(w => text.includes(w.toLowerCase())); a.classList.toggle('off', !ok); some ||= ok && !a.hidden; }
     g.parentNode.classList.toggle('off', !some); any ||= some;
   });
   document.getElementById('none').hidden = any;
