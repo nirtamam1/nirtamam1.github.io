@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>ניהול פרויקטים</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+main.wide{max-width:1280px}
+:root{--todo:#7b8598;--doing:#2a5bd7;--blocked:#c0302b;--review:#b7791f;--done:#1d8a5f}
+.top{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:end}.top label{margin:0;flex:1 1 220px;max-width:380px}.top .btn{width:auto;margin:0;padding:10px 20px}
+.tabs{display:flex;gap:4px;margin:18px 0 14px;border-bottom:1px solid var(--line)}
+.tabs button{min-height:46px;padding:0 16px;font:inherit;font-weight:700;color:var(--pen);background:none;border:0;border-bottom:3px solid transparent;cursor:pointer}
+.tabs button[aria-selected=true]{border-color:var(--pen)}
+@media(max-width:480px){.tabs button{flex:1;padding:0 4px}}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-left:6px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.tiles div{background:var(--paper);padding:14px 16px;font-size:15px;color:var(--muted)}.tiles strong{display:block;font-size:34px;line-height:1.15;color:var(--ink)}.tiles .bad strong{color:var(--bad)}
+.cols{display:grid;grid-template-columns:3fr 2fr;gap:0 14px;align-items:start}@media(max-width:820px){.cols{grid-template-columns:1fr}}
+.meter{height:12px;background:#e3e7ee;border-radius:4px;overflow:hidden}.meter i{display:block;height:100%;background:var(--done);border-radius:0 4px 4px 0}
+.board{display:grid;grid-template-columns:repeat(5,minmax(215px,1fr));gap:10px;overflow-x:auto;padding-bottom:10px;align-items:start}
+.col{background:#dfe4ec;border-radius:6px;padding:10px;min-height:160px}.col.over{outline:2px dashed var(--pen)}.col h2{font-size:16px;margin:0 0 8px}
+.card{display:block;width:100%;text-align:right;font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:9px 11px;margin-bottom:8px;cursor:pointer;line-height:1.35}
+.card small,.meta{color:var(--muted);font-size:14px}.late{color:var(--bad)!important;font-weight:700}.bug{font-weight:700;color:var(--blocked)}
+.move{margin:-4px 0 10px!important;padding:5px 8px!important;font-size:14px!important}
+@media(hover:hover) and (pointer:fine){.move{display:none!important}}
+.gwrap{direction:ltr;display:flex;background:var(--paper);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.gnames{flex:0 0 clamp(130px,26vw,290px);border-right:1px solid var(--line);direction:rtl;z-index:1;background:var(--paper)}
+.gnames button{display:block;width:100%;height:36px;padding:0 10px;font:inherit;font-size:15px;color:inherit;text-align:right;background:none;border:0;border-bottom:1px solid #eef1f5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.gnames div{height:44px;border-bottom:1px solid var(--line);padding:11px 10px;font-weight:700;font-size:15px}
+.gscroll{overflow-x:auto;flex:1}.gscroll svg{display:block}
+.bar-g{cursor:pointer}.bar-g:hover rect.b{filter:brightness(1.12)}.edge{cursor:ew-resize}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px;margin:10px 0}
+#tip{position:fixed;z-index:60;pointer-events:none;background:var(--ink);color:#fff;font-size:14px;line-height:1.45;padding:7px 11px;border-radius:5px;max-width:260px;white-space:pre-line}
+dialog{width:min(680px,calc(100vw - 20px));max-height:92vh;border:0;border-radius:8px;padding:20px;color:inherit;font:inherit}dialog::backdrop{background:#16213a88}
+td button.link{padding:0;text-align:right}
+</style>
+</head>
+<body>
+<main class="wide">
+<h1>ניהול פרויקטים</h1>
+<div class="top" style="margin-top:12px"><label>פרויקט<select id="proj"></select></label><button class="btn" type="button" id="add">משימה או באג</button><div class="acts"><button class="link" type="button" id="newP">פרויקט חדש</button><button class="link" type="button" id="renP">שינוי שם</button><button class="link" type="button" id="delP">מחיקה</button></div></div>
+<div id="empty" class="sheet" hidden><h2>עוד אין פרויקטים</h2><p>פתחו פרויקט חדש, או טענו דוגמה כדי לראות איך זה נראה.</p><button class="btn" type="button" id="start">פרויקט חדש</button><button class="btn alt" type="button" id="demo">טעינת דוגמה</button></div>
+<div id="work" hidden>
+<div class="tabs" role="tablist"><button role="tab" data-v="over">סקירה</button><button role="tab" data-v="board">לוח</button><button role="tab" data-v="gantt">גאנט</button><button role="tab" data-v="list">רשימה</button></div>
+<div id="view"></div></div>
+<div id="backup"></div>
+</main>
+<dialog id="dlg" aria-labelledby="dTitle"><form id="form" novalidate>
+<div class="bar"><h2 id="dTitle"></h2><button class="link" type="button" id="close">סגירה</button></div>
+<label>כותרת<input id="i_title" maxlength="200"></label>
+<div class="grid"><label>סוג<select id="i_type"><option value="task">משימה</option><option value="bug">באג</option><option value="mile">אבן דרך</option></select></label><label>סטטוס<select id="i_status"></select></label><label>עדיפות<select id="i_pri"><option value="1">גבוהה</option><option value="2" selected>רגילה</option><option value="3">נמוכה</option></select></label>
+<label>אחראי<input id="i_who" list="whos" maxlength="60"></label><label>תחום או רכיב<input id="i_area" list="areas" maxlength="60"></label><label id="startL">התחלה<input type="date" id="i_start"></label><label><span id="dueT">סיום</span><input type="date" id="i_due"></label></div>
+<datalist id="whos"></datalist><datalist id="areas"></datalist>
+<label>תיאור<textarea id="i_notes" maxlength="4000" placeholder="בבאג: איך משחזרים, מה קרה ומה היה צריך לקרות"></textarea></label>
+<details><summary style="cursor:pointer;font-weight:600;margin-bottom:8px">תלוי במשימות אחרות <span id="depN"></span></summary><div id="deps" style="max-height:190px;overflow:auto"></div></details>
+<details id="logBox"><summary style="cursor:pointer;font-weight:600;margin-bottom:8px">היסטוריה</summary><ul id="log" class="hint" style="margin:0"></ul></details>
+<button class="btn">שמירה</button><button class="link" type="button" id="del">מחיקה</button><p class="err" id="err" role="alert"></p></form></dialog>
+<dialog id="bulk"><form id="bulkForm"><h2>הוספת כמה יחד</h2><label>שורה לכל פריט<small>אפשר להדביק עמודה מאקסל. שורה שמתחילה ב"באג:" תיכנס כבאג.</small><textarea id="bulkT" style="min-height:220px" maxlength="20000"></textarea></label><button class="btn">הוספה</button><button class="btn alt" type="button" id="bulkX">ביטול</button></form></dialog>
+<div id="tip" hidden></div>
+<script src="kit.js"></script>
+<script>
+'use strict';
+const KEY = 'projects', D = 864e5, STATUS = { todo:'לביצוע', doing:'בעבודה', blocked:'חסום', review:'בבדיקה', done:'הושלם' }, TYPE = { task:'משימה', bug:'באג', mile:'אבן דרך' }, PRI = { 1:'גבוהה', 2:'רגילה', 3:'נמוכה' };
+let all = store.get(KEY, []), pid = store.get('projectNow', ''), view = store.get('projectView', 'over'), zoom = store.get('projectZoom', 10), editing = null, filt = { q:'', type:'', status:'open', who:'' };
+const P = () => all.find(p => p.id === pid) || all[0], ms = s => Date.parse(s + 'T00:00:00Z'), iso = t => new Date(t).toISOString().slice(0, 10), T = () => isoDay(), open = i => i.status !== 'done', late = i => open(i) && i.due && i.due < T();
+const save = () => { store.set(KEY, all); draw(); }, byN = (p, n) => p.items.find(i => i.n === n), col = s => `var(--${s})`, name = i => `#${i.n} ${i.title}`;
+function setStatus(i, s){ if (i.status === s) return; (i.log ||= []).unshift({ d:T(), t:`${STATUS[i.status]} ← ${STATUS[s]}` }); i.log = i.log.slice(0, 40); i.status = s; i.done = s === 'done' ? T() : ''; }
+const waits = (p, i) => open(i) ? (i.deps || []).map(n => byN(p, n)).filter(d => d && open(d)) : [];
+const clash = (p, i) => (i.deps || []).map(n => byN(p, n)).filter(d => d && d.due && (i.type === 'mile' ? i.due : i.start) && (i.type === 'mile' ? i.due < d.due : i.start <= d.due) && open(i));
+// SVG helper and tooltip
+const NS = 'http://www.w3.org/2000/svg';
+function sv(tag, at = {}, ...kids){ const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); n.append(...kids.flat().filter(x => x != null && x !== false)); return n; }
+function tip(e, text){ const t = $('tip'); t.hidden = !text; if (!text) return; t.textContent = text; const r = t.getBoundingClientRect(); t.style.left = Math.max(6, Math.min(e.clientX + 14, innerWidth - r.width - 6)) + 'px'; t.style.top = Math.max(6, e.clientY - r.height - 12) + 'px'; }
+
+/* ---------- Frame ---------- */
+function draw(){
+  const p = P(); $('empty').hidden = !!p; $('work').hidden = !p; $('tip').hidden = true; for (const b of ['add','renP','delP']) $(b).hidden = !p; $('proj').parentNode.hidden = !p; $('newP').hidden = !p; if (!p) return; pid = p.id; store.set('projectNow', pid);
+  $('proj').replaceChildren(...all.map(x => new Option(x.name, x.id))); $('proj').value = pid; document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === view));
+  const keep = document.querySelector('.gscroll')?.scrollLeft; $('view').replaceChildren(...VIEWS[view](p)); const g = document.querySelector('.gscroll'); if (g) g.scrollLeft = keep ?? g.dataset.at;
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { view = b.dataset.v; store.set('projectView', view); draw(); });
+$('proj').onchange = () => { pid = $('proj').value; draw(); };
+function newProject(){ const n = (prompt('שם הפרויקט:') || '').trim(); if (!n) return; const p = { id:newId(), name:n.slice(0, 80), seq:0, items:[] }; all.push(p); pid = p.id; view = 'list'; save(); }
+$('newP').onclick = $('start').onclick = newProject; $('renP').onclick = () => { const n = (prompt('שם חדש:', P().name) || '').trim(); if (n) { P().name = n.slice(0, 80); save(); } };
+$('delP').onclick = () => { if (confirm(`למחוק את "${P().name}" עם ${P().items.length} פריטים? אי אפשר לשחזר.`)) { all = all.filter(x => x !== P()); save(); } };
+
+/* ---------- Overview ---------- */
+function over(p){
+  const it = p.items.filter(i => i.type !== 'mile'), done = it.filter(i => !open(i)).length, week = iso(ms(T()) - 7 * D), pct = it.length ? Math.round(done / it.length * 100) : 0;
+  const tile = (n, t, bad) => el('div', { className:bad && n ? 'bad' : '' }, el('strong', { textContent:n }), t);
+  const care = p.items.filter(i => late(i) || open(i) && i.status === 'blocked' || i.type === 'bug' && i.pri == 1 && open(i)).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')), why = i => [late(i) && 'באיחור מ-' + showDay(i.due), i.status === 'blocked' && 'חסום', i.type === 'bug' && i.pri == 1 && 'באג בעדיפות גבוהה'].filter(Boolean).join(', ');
+  const next = p.items.filter(i => open(i) && i.due && i.due >= T()).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 5), row = (i, t) => el('div', { className:'row' }, link(name(i), () => openItem(i), { style:'padding:0;text-align:right' }), el('div', { className:'meta', textContent:[t, i.who].filter(Boolean).join(' | ') }));
+  const top = Math.max(1, ...Object.keys(STATUS).map(s => it.filter(i => i.status === s).length));
+  return [el('div', { className:'tiles' }, tile(it.filter(i => i.type === 'task' && open(i)).length, 'משימות פתוחות'), tile(it.filter(i => i.type === 'bug' && open(i)).length, 'באגים פתוחים'), tile(p.items.filter(late).length, 'באיחור', true), tile(it.filter(i => i.done && i.done > week).length, 'הושלמו השבוע')),
+    el('div', { className:'sheet' }, el('div', { className:'bar', style:'margin-bottom:8px' }, el('strong', { textContent:`הושלמו ${pct}%` }), el('span', { className:'hint', textContent:`${done} מתוך ${it.length}` })), el('div', { className:'meter' }, el('i', { style:`width:${pct}%` }))),
+    el('div', { className:'cols' }, el('div', { className:'sheet' }, el('h2', { textContent:'באגים שנפתחו ונסגרו' }), bugChart(p)),
+      el('div', { className:'sheet' }, el('h2', { textContent:'לפי סטטוס' }), Object.entries(STATUS).map(([s, t]) => { const n = it.filter(i => i.status === s).length; return el('div', { style:'display:grid;grid-template-columns:78px 1fr 34px;gap:8px;align-items:center;height:34px' }, el('span', { textContent:t }), el('span', { style:`display:block;height:16px;width:${n / top * 100}%;background:${col(s)};border-radius:4px 0 0 4px` }), el('strong', { className:'num', textContent:n })); }))),
+    el('div', { className:'cols' }, el('div', { className:'sheet' }, el('h2', { textContent:'דורש טיפול' }), care.length ? care.slice(0, 12).map(i => row(i, why(i))) : el('p', { className:'hint', textContent:'אין איחורים, חסימות או באגים דחופים.' })), el('div', { className:'sheet' }, el('h2', { textContent:'המועדים הבאים' }), next.length ? next.map(i => row(i, showDay(i.due))) : el('p', { className:'hint', textContent:'אין מועדים קרובים.' }))),
+    link('העתקת עדכון סטטוס', async () => { const part = (t, l, f) => l.length ? `\n${t}:\n` + l.slice(0, 10).map(i => '- ' + i.title + (f(i) ? ` (${f(i)})` : '')).join('\n') + '\n' : ''; const s = `${p.name}, עדכון ל-${showDay(T())}\nהושלמו ${done} מתוך ${it.length} (${pct}%). באגים פתוחים: ${it.filter(i => i.type === 'bug' && open(i)).length}.\n` + part('הושלמו השבוע', it.filter(i => i.done && i.done > week), i => i.who) + part('בעבודה', it.filter(i => i.status === 'doing'), i => i.who) + part('דורש טיפול', care, why) + part('המועדים הבאים', next, i => showDay(i.due)); try { await navigator.clipboard.writeText(s.trim()); toast('העדכון הועתק. אפשר להדביק במייל או בוואטסאפ.'); } catch { toast('ההעתקה נחסמה בדפדפן'); } })];
+}
+function bugChart(p){
+  const bugs = p.items.filter(i => i.type === 'bug'); if (!bugs.length) return el('p', { className:'hint', textContent:'הגרף יופיע אחרי שיירשם הבאג הראשון.' });
+  const first = Math.min(...bugs.map(b => ms(b.created))), end = ms(T()), span = Math.max(6, Math.round((end - first) / D)), from = end - span * D, step = Math.max(1, Math.ceil(span / 60)), days = []; for (let t = end; t >= from; t -= step * D) days.unshift(iso(t));
+  const A = days.map(d => bugs.filter(b => b.created <= d).length), B = days.map(d => bugs.filter(b => b.done && b.done <= d).length), W = 640, H = 230, L = 34, R = 74, top = 12, bot = 28, raw = Math.max(...A), tick = [1, 2, 5, 10, 20, 50, 100, 200, 500].find(s => raw / s <= 4) || 1000, max = Math.max(tick * Math.ceil(raw / tick), tick), x = i => L + i / (days.length - 1) * (W - L - R), y = v => top + (1 - v / max) * (H - top - bot);
+  const line = (a, c) => sv('path', { d:'M' + a.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('L'), fill:'none', stroke:c, 'stroke-width':2, 'stroke-linejoin':'round' }), n = days.length - 1, text = (s, X, Y, o = {}) => { const t = sv('text', { x:X, y:Y, 'font-size':13, fill:'#5a6478', ...o }); t.textContent = s; return t; }, cross = sv('line', { y1:top, y2:H - bot, stroke:'#5a6478', 'stroke-width':1, visibility:'hidden' });
+  let ya = y(A[n]) + 4, yb = y(B[n]) + 4; if (yb - ya < 16) { const m = (ya + yb) / 2; ya = Math.max(m - 8, 14); yb = ya + 16; }
+  const s = sv('svg', { viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':`נפתחו ${A[n]} באגים, נסגרו ${B[n]}`, style:'width:100%;display:block;direction:ltr' }); for (let v = 0; v <= max; v += tick) s.append(sv('line', { x1:L, x2:W - R, y1:y(v), y2:y(v), stroke:'#e3e7ee' }), text(v, L - 8, y(v) + 4, { 'text-anchor':'end' }));
+  for (const i of [...new Set([0, Math.round(n / 2), n])]) s.append(text(showDay(days[i]).slice(0, 5), x(i), H - 8, { 'text-anchor':'middle' }));
+  s.append(cross, line(A, '#c2571a'), line(B, '#2a5bd7'), ...[[A, '#c2571a'], [B, '#2a5bd7']].map(([a, c]) => sv('circle', { cx:x(n), cy:y(a[n]), r:5, fill:c, stroke:'#fff', 'stroke-width':2 })), text(`נפתחו ${A[n]}`, W - R + 10, ya, { fill:'#16213a', 'font-weight':700, direction:'rtl', 'text-anchor':'end' }), text(`נסגרו ${B[n]}`, W - R + 10, yb, { fill:'#16213a', 'font-weight':700, direction:'rtl', 'text-anchor':'end' }));
+  s.onpointermove = e => { const r = s.getBoundingClientRect(), i = Math.min(n, Math.max(0, Math.round(((e.clientX - r.left) / r.width * W - L) / (W - L - R) * n))); cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('visibility', 'visible'); tip(e, `${showDay(days[i])}\nנפתחו: ${A[i]}\nנסגרו: ${B[i]}\nפתוחים: ${A[i] - B[i]}`); }; s.onpointerleave = () => { cross.setAttribute('visibility', 'hidden'); tip(); };
+  const every = Math.max(1, Math.ceil(days.length / 12)), pick = days.map((_, i) => i).filter(i => (n - i) % every === 0);
+  return el('div', {}, el('div', { className:'legend' }, el('span', {}, el('i', { className:'dot', style:'--c:#c2571a' }), 'נפתחו, מצטבר'), el('span', {}, el('i', { className:'dot', style:'--c:#2a5bd7' }), 'נסגרו, מצטבר')), s, el('p', { className:'hint', textContent:'המרחק בין הקווים הוא מספר הבאגים הפתוחים.' }), el('details', {}, el('summary', { className:'hint', textContent:'הנתונים בטבלה', style:'cursor:pointer' }), el('table', {}, el('tr', {}, ['תאריך', 'נפתחו', 'נסגרו', 'פתוחים'].map(t => el('th', { textContent:t }))), pick.map(i => el('tr', {}, [showDay(days[i]), A[i], B[i], A[i] - B[i]].map(t => el('td', { className:'num', textContent:t })))))));
+}
+
+/* ---------- Board ---------- */
+const meta = (p, i) => [i.type === 'bug' && el('span', { className:'bug', textContent:'באג' }), i.pri == 1 && 'עדיפות גבוהה', i.who, i.due && el('span', { className:late(i) ? 'late' : '', textContent:'עד ' + showDay(i.due) }), waits(p, i).length > 0 && `ממתין ל-#${waits(p, i).map(d => d.n).join(', #')}`].filter(Boolean).flatMap((x, k) => k ? [' | ', x] : [x]);
+const order = (a, b) => a.pri - b.pri || (a.due || '9').localeCompare(b.due || '9') || a.n - b.n;
+function board(p){
+  return [el('div', { className:'board' }, Object.entries(STATUS).map(([s, t]) => {
+    let l = p.items.filter(i => i.status === s).sort(s === 'done' ? (a, b) => (b.done || '').localeCompare(a.done || '') : order); const more = s === 'done' && l.length > 20 ? l.length - 20 : 0, total = l.length; if (more) l = l.slice(0, 20);
+    const c = el('div', { className:'col' }, el('h2', {}, el('i', { className:'dot', style:`--c:${col(s)}` }), `${t} (${total})`), l.map(i => [el('button', { type:'button', className:'card', draggable:true, onclick:() => openItem(i), ondragstart(e){ e.dataTransfer.setData('text/plain', String(i.n)); } }, el('div', { textContent:name(i) }), el('small', {}, meta(p, i))), el('select', { className:'move', ariaLabel:'העברת ' + i.title, onchange(e){ setStatus(i, e.target.value); save(); } }, Object.entries(STATUS).map(([k, v]) => new Option(v, k, k === s, k === s)))]).flat(), more > 0 && el('p', { className:'hint', textContent:`ועוד ${more} ברשימה` }));
+    c.ondragover = e => { e.preventDefault(); c.classList.add('over'); }; c.ondragleave = () => c.classList.remove('over'); c.ondrop = e => { e.preventDefault(); const i = byN(p, +e.dataTransfer.getData('text/plain')); if (i) { setStatus(i, s); save(); } else c.classList.remove('over'); }; return c;
+  }))];
+}
+
+/* ---------- Gantt ---------- */
+function gantt(p){
+  const has = i => i.type === 'mile' ? i.due : i.start && i.due, it = p.items.filter(has).sort((a, b) => (a.start || a.due).localeCompare(b.start || b.due) || a.n - b.n), none = p.items.length - it.length;
+  const bar = el('div', { className:'bar' }, el('div', { className:'legend', style:'margin:0' }, Object.entries(STATUS).map(([s, t]) => el('span', {}, el('i', { className:'dot', style:`--c:${col(s)}` }), t)), el('span', { textContent:'◆ אבן דרך' })), el('div', { className:'acts' }, [[28, 'ימים'], [10, 'שבועות'], [3.4, 'חודשים']].map(([z, t]) => link(t, () => { zoom = z; store.set('projectZoom', z); document.querySelector('.gscroll')?.remove(); draw(); }, { disabled:zoom === z })), link('היום', () => { const g = document.querySelector('.gscroll'); if (g) g.scrollTo({ left:g.dataset.at, behavior:'smooth' }); })));
+  if (!it.length) return [el('div', { className:'sheet' }, el('h2', { textContent:'הגאנט ריק' }), el('p', { className:'hint', textContent:'הוסיפו תאריכי התחלה וסיום למשימות, והן יופיעו כאן.' }))];
+  const now = ms(T()), lo = Math.min(now, ...it.map(i => ms(i.start && i.type !== 'mile' ? i.start : i.due))) - 7 * D, hi = Math.max(now, ...it.map(i => ms(i.due))) + 21 * D, z = zoom, n = Math.max(Math.round((hi - lo) / D), Math.ceil(1000 / z)), W = Math.max(n * z, 300), RH = 36, HD = 44, H = HD + it.length * RH, X = d => (ms(d) - lo) / D * z, s = sv('svg', { width:W, height:H, style:'direction:ltr' }), txt = (t, x, y, o = {}) => { const e = sv('text', { x, y, 'font-size':13, fill:'#5a6478', ...o }); e.textContent = t; return e; };
+  for (let d = 0; d < n; d++) { const t = lo + d * D, w = new Date(t), x = d * z, day = w.getUTCDate(); if (z > 20 && w.getUTCDay() >= 5) s.append(sv('rect', { x, y:HD, width:z, height:H - HD, fill:'#f1f4f8' })); if (day === 1 || d === 0) { if (day === 1) s.append(sv('line', { x1:x, x2:x, y1:0, y2:H, stroke:'#cdd4e0' })); const left = new Date(Date.UTC(w.getUTCFullYear(), w.getUTCMonth() + 1, 0)).getUTCDate() - day + 1; if (left * z > 62) s.append(txt(`${w.getUTCMonth() + 1}/${w.getUTCFullYear()}`, x + 5, 16, { 'font-weight':700, fill:'#16213a' })); } if (z > 20) s.append(txt(day, x + z / 2, 36, { 'text-anchor':'middle' })); else if (z > 5 && w.getUTCDay() === 0) s.append(sv('line', { x1:x, x2:x, y1:24, y2:H, stroke:'#eef1f5' }), txt(day, x + 3, 36)); }
+  it.forEach((_, r) => s.append(sv('line', { x1:0, x2:W, y1:HD + (r + 1) * RH, y2:HD + (r + 1) * RH, stroke:'#eef1f5' }))); s.append(sv('line', { x1:0, x2:W, y1:HD, y2:HD, stroke:'#cdd4e0' }), sv('line', { x1:X(T()) + z / 2, x2:X(T()) + z / 2, y1:22, y2:H, stroke:'#5a6478', 'stroke-width':1.5, 'stroke-dasharray':'6 4' }), sv('defs', {}, sv('marker', { id:'ah', viewBox:'0 0 8 8', refX:7, refY:4, markerWidth:7, markerHeight:7, orient:'auto' }, sv('path', { d:'M0 0L8 4L0 8Z', fill:'#5a6478' }))));
+  const Y = i => HD + it.indexOf(i) * RH + RH / 2, x1 = i => i.type === 'mile' ? X(i.due) + z / 2 - 8 : X(i.start), x2 = i => i.type === 'mile' ? X(i.due) + z / 2 + 8 : X(i.due) + z;
+  it.forEach(i => (i.deps || []).map(k => byN(p, k)).filter(d => it.includes(d)).forEach(d => { const a = x2(d), b = x1(i), ya = Y(d), yb = Y(i), bad = clash(p, i).includes(d), m = a + 7, path = b - m >= 8 ? `M${a} ${ya}H${m}V${yb}H${b - 2}` : `M${a} ${ya}H${m}V${yb + (yb > ya ? -RH / 2 : RH / 2)}H${b - 12}V${yb}H${b - 2}`; s.append(sv('path', { d:path, fill:'none', stroke:bad ? '#a82a1c' : '#5a6478', 'stroke-width':bad ? 2 : 1.2, 'marker-end':'url(#ah)' })); }));
+  it.forEach(i => {
+    const y = Y(i), g = sv('g', { class:'bar-g' }), c = col(i.status), info = () => `${name(i)}\n${TYPE[i.type]}, ${STATUS[i.status]}${i.who ? ', ' + i.who : ''}\n${i.type === 'mile' ? showDay(i.due) : showDay(i.start) + ' עד ' + showDay(i.due)}${late(i) ? '\nבאיחור' : ''}${clash(p, i).length ? '\nמתחיל לפני שנגמר מה שהוא תלוי בו' : ''}`;
+    if (i.type === 'mile') g.append(sv('rect', { class:'b', x:-8, y:-8, width:16, height:16, transform:`translate(${X(i.due) + z / 2} ${y}) rotate(45)`, fill:c, stroke:'#fff', 'stroke-width':2 }));
+    else { const w = Math.max(x2(i) - x1(i) - 2, 5); g.append(sv('rect', { x:x1(i) - 4, y:y - 15, width:w + 8, height:30, fill:'transparent' }), sv('rect', { class:'b', x:x1(i) + 1, y:y - 10, width:w, height:20, rx:4, fill:c }), late(i) && sv('rect', { x:x2(i), y:y - 2, width:Math.max(0, X(T()) - x2(i)), height:4, fill:'#c0302b' }), sv('rect', { class:'edge', x:x1(i) + w - 6, y:y - 14, width:12, height:28, fill:'transparent' })); }
+    let moved = false; // mouse: drag a bar to move it, or its right edge to change the end
+    g.onpointerdown = e => { moved = false; if (e.pointerType === 'touch' || e.button) return; e.preventDefault(); const edge = e.target.classList.contains('edge'), sx = e.clientX; let k = 0; g.setPointerCapture(e.pointerId); tip();
+      g.onpointermove = m => { k = Math.round((m.clientX - sx) / z); if (edge) k = Math.max(k, -Math.round((ms(i.due) - ms(i.start)) / D)); if (Math.abs(m.clientX - sx) > 4) moved = true; const b = g.querySelector('.b'); if (edge) b.setAttribute('width', Math.max(x2(i) - x1(i) - 2 + k * z, 5)); else g.setAttribute('transform', `translate(${k * z} 0)`); const nd = iso(ms(i.due) + k * D); tip(m, edge || i.type === 'mile' ? 'סיום: ' + showDay(nd) : `${showDay(iso(ms(i.start) + k * D))} עד ${showDay(nd)}`); };
+      g.onpointerup = g.onpointercancel = u => { g.onpointermove = hover; if (k && u.type === 'pointerup') { if (!edge && i.type !== 'mile') i.start = iso(ms(i.start) + k * D); i.due = iso(ms(i.due) + k * D); (i.log ||= []).unshift({ d:T(), t:'המועד שונה ל-' + showDay(i.due) }); save(); } else { g.removeAttribute('transform'); if (moved) draw(); } }; };
+    const hover = e => { if (e.pointerType !== 'touch') tip(e, info()); }; g.onpointermove = hover; g.onpointerleave = () => tip(); g.onclick = () => { if (!moved) openItem(i); }; s.append(g);
+  });
+  const names = el('div', { className:'gnames' }, el('div', { textContent:'פריט' }), it.map(i => el('button', { type:'button', title:i.title, onclick:() => openItem(i), className:late(i) ? 'late' : '' }, el('i', { className:'dot', style:`--c:${col(i.status)}` }), name(i)))), scroll = el('div', { className:'gscroll', tabIndex:0, ariaLabel:'ציר הזמן' }, s); scroll.dataset.at = Math.max(0, X(T()) - 160);
+  const bad = it.filter(i => clash(p, i).length); return [bar, el('div', { className:'gwrap', style:'margin-top:10px' }, names, scroll), el('p', { className:'hint', style:'margin-top:10px', textContent:'עם עכבר: גררו פס כדי להזיז, או את הקצה הימני שלו כדי לשנות את הסיום. בטלפון: לחצו על הפס לעריכה.' }), bad.length > 0 && el('p', { className:'late', textContent:'חץ אדום: ' + bad.map(name).join(', ') + ' מתחיל לפני שנגמר מה שהוא תלוי בו.' }), none > 0 && el('p', { className:'hint', textContent:none === 1 ? 'פריט אחד בלי תאריכים לא מוצג כאן.' : `${none} פריטים בלי תאריכים לא מוצגים כאן.` })].filter(Boolean);
+}
+
+/* ---------- List ---------- */
+function list(p){
+  const box = el('div'), pick = (k, label, opts) => { const s = el('select', { onchange(){ filt[k] = s.value; fill(); } }, opts.map(([v, t]) => new Option(t, v))); s.value = filt[k]; if (s.selectedIndex < 0) { filt[k] = ''; s.value = ''; } return el('label', {}, label, s); }, who = [...new Set(p.items.map(i => i.who).filter(Boolean))].sort();
+  const found = () => p.items.filter(i => (!filt.type || i.type === filt.type) && (!filt.status || (filt.status === 'open' ? open(i) : i.status === filt.status)) && (!filt.who || i.who === filt.who) && (!filt.q || [name(i), i.area, i.notes, i.who].join(' ').toLowerCase().includes(filt.q.toLowerCase()))).sort((a, b) => open(b) - open(a) || order(a, b));
+  const fill = () => { const l = found(); box.replaceChildren(l.length ? el('div', { className:'sheet scroll', style:'padding:6px 14px' }, el('table', {}, el('tr', {}, ['פריט', 'סוג', 'סטטוס', 'עדיפות', 'אחראי', 'תחום', 'סיום'].map(t => el('th', { textContent:t }))), l.map(i => el('tr', {}, el('td', { style:'min-width:190px' }, link(name(i), () => openItem(i))), el('td', { className:i.type === 'bug' ? 'bug' : '', textContent:TYPE[i.type] }), el('td', { style:'white-space:nowrap' }, el('i', { className:'dot', style:`--c:${col(i.status)}` }), STATUS[i.status]), el('td', { textContent:PRI[i.pri] }), el('td', { textContent:i.who || '' }), el('td', { textContent:i.area || '' }), el('td', { className:'num' + (late(i) ? ' late' : ''), textContent:showDay(i.due) }))))) : el('p', { className:'sheet', textContent:p.items.length ? 'אין פריטים שמתאימים לסינון.' : 'הפרויקט ריק. לחצו "משימה או באג" כדי להוסיף.' })); };
+  fill(); return [el('div', { className:'grid' }, el('label', {}, 'חיפוש', el('input', { type:'search', value:filt.q, oninput(e){ filt.q = e.target.value.trim(); fill(); } })), pick('type', 'סוג', [['', 'הכול'], ...Object.entries(TYPE)]), pick('status', 'סטטוס', [['', 'הכול'], ['open', 'כל הפתוחים'], ...Object.entries(STATUS)]), pick('who', 'אחראי', [['', 'כולם'], ...who.map(w => [w, w])])), box,
+    el('div', { className:'acts' }, link('הוספת כמה יחד', () => { $('bulkT').value = ''; $('bulk').showModal(); }), link('הורדה לאקסל', () => csv([['מספר','כותרת','סוג','סטטוס','עדיפות','אחראי','תחום','התחלה','סיום','נפתח','הושלם','תלוי ב','תיאור'], ...found().map(i => [i.n, i.title, TYPE[i.type], STATUS[i.status], PRI[i.pri], i.who, i.area, showDay(i.start), showDay(i.due), showDay(i.created), showDay(i.done), (i.deps || []).join(' '), i.notes])], fileName(p.name) + '.csv')))];
+}
+const VIEWS = { over, board, gantt, list }; if (!VIEWS[view]) view = 'over';
+
+/* ---------- Edit ---------- */
+$('i_status').replaceChildren(...Object.entries(STATUS).map(([k, v]) => new Option(v, k)));
+const F = ['title','type','status','pri','who','area','start','due','notes'];
+function openItem(i){
+  const p = P(); editing = i; $('dTitle').textContent = i ? `${TYPE[i.type]} #${i.n}` : 'פריט חדש'; $('err').textContent = ''; for (const k of F) $('i_' + k).value = i ? i[k] ?? '' : { type:'task', status:'todo', pri:'2' }[k] || '';
+  for (const [id, k] of [['whos','who'],['areas','area']]) $(id).replaceChildren(...[...new Set(p.items.map(x => x[k]).filter(Boolean))].map(v => el('option', { value:v })));
+  const others = p.items.filter(x => x !== i && (open(x) || (i?.deps || []).includes(x.n))); $('deps').replaceChildren(...(others.length ? others.map(x => el('label', { className:'check', style:'margin-bottom:4px' }, el('input', { type:'checkbox', value:x.n, checked:!!i?.deps?.includes(x.n) }), el('span', { textContent:name(x) }))) : [el('p', { className:'hint', textContent:'אין פריטים אחרים.' })])); $('depN').textContent = i?.deps?.length ? `(${i.deps.length})` : '';
+  $('logBox').hidden = !i; $('log').replaceChildren(...(i ? [...(i.log || []), { d:i.created, t:'נפתח' }].map(l => el('li', { textContent:`${showDay(l.d)}: ${l.t}` })) : [])); $('del').hidden = !i; kind(); $('dlg').showModal(); if (!i) $('i_title').focus();
+}
+function kind(){ const m = $('i_type').value === 'mile'; $('startL').hidden = m; $('dueT').textContent = m ? 'תאריך' : 'סיום'; } $('i_type').onchange = kind;
+$('add').onclick = () => openItem(null); $('close').onclick = () => $('dlg').close();
+function reaches(p, from, goal, seen = new Set()){ if (from === goal) return true; if (seen.has(from)) return false; seen.add(from); return (byN(p, from)?.deps || []).some(n => reaches(p, n, goal, seen)); }
+$('form').onsubmit = e => {
+  e.preventDefault(); const p = P(), v = Object.fromEntries(F.map(k => [k, $('i_' + k).value.trim()])), deps = [...$('deps').querySelectorAll('input:checked')].map(i => +i.value), err = t => { $('err').textContent = t; $('err').scrollIntoView({ block:'nearest' }); }; if (v.type === 'mile') v.start = '';
+  if (!v.title) return err('חסרה כותרת'); if (v.start && v.due && v.due < v.start) return err('הסיום לפני ההתחלה'); if (v.type === 'mile' && !v.due) return err('לאבן דרך צריך תאריך'); if (editing && deps.some(n => reaches(p, n, editing.n))) return err('אי אפשר: נוצר מעגל, שני פריטים שמחכים זה לזה');
+  const i = editing || { n:++p.seq, status:v.status, created:T(), done:v.status === 'done' ? T() : '', log:[] }; const st = v.status; delete v.status; setStatus(i, st); Object.assign(i, v, { pri:+v.pri, deps }); if (!editing) p.items.push(i); $('dlg').close(); save();
+};
+$('del').onclick = () => { const p = P(); if (!confirm(`למחוק את "${editing.title}"?`)) return; p.items = p.items.filter(i => i !== editing); p.items.forEach(i => { i.deps = (i.deps || []).filter(n => n !== editing.n); }); $('dlg').close(); save(); };
+$('bulkX').onclick = () => $('bulk').close(); $('bulkForm').onsubmit = e => { e.preventDefault(); const p = P(), l = $('bulkT').value.split('\n').map(x => x.split('\t')[0].trim()).filter(Boolean).slice(0, 300); l.forEach(t => { const bug = /^באג\s*[:：-]\s*/.test(t); p.items.push({ n:++p.seq, type:bug ? 'bug' : 'task', title:t.replace(/^באג\s*[:：-]\s*/, '').slice(0, 200) || 'ללא כותרת', status:'todo', pri:2, who:'', area:'', start:'', due:'', notes:'', deps:[], created:T(), done:'', log:[] }); }); $('bulk').close(); save(); toast(`נוספו ${l.length} פריטים`); };
+$('demo').onclick = () => {
+  const d = n => iso(ms(T()) + n * D), p = { id:newId(), name:'דוגמה: אתר חדש לעסק', seq:0, items:[] }, add = (type, title, status, s, u, o = {}) => p.items.push({ n:++p.seq, type, title, status, pri:2, who:'', area:'', notes:'', deps:[], log:[], created:d(Math.min(s ?? -20, -1)), start:type === 'mile' || s == null ? '' : d(s), due:u == null ? '' : d(u), done:status === 'done' ? d(Math.min(u ?? -3, -1)) : '', ...o });
+  add('task','אפיון ורשימת עמודים','done',-30,-22,{ who:'דנה' }); add('task','עיצוב','done',-21,-9,{ who:'יוסי', deps:[1] }); add('task','בניית העמודים','doing',-8,6,{ who:'ניר', deps:[2] }); add('task','כתיבת תוכן','blocked',-10,-2,{ who:'דנה', pri:1, notes:'מחכים לתמונות מהלקוח' }); add('task','בדיקות','todo',7,12,{ who:'יוסי', deps:[3, 4] }); add('mile','עלייה לאוויר','todo',null,15,{ deps:[5] });
+  add('bug','הטופס לא נשלח מאייפון','doing',-4,2,{ who:'ניר', pri:1, area:'טפסים', created:d(-5) }); add('bug','התפריט מכסה את הכותרת','done',-9,-6,{ area:'עיצוב', created:d(-11) }); add('bug','קישור שבור בעמוד צור קשר','review',null,null,{ area:'תוכן', created:d(-3) }); add('bug','טעינה איטית של התמונות','todo',null,null,{ area:'ביצועים', created:d(-7) }); add('bug','שגיאת כתיב בדף הבית','done',null,null,{ area:'תוכן', created:d(-8), done:d(-2) });
+  all.push(p); pid = p.id; view = 'over'; save();
+};
+$('backup').append(backupLinks(KEY, () => { all = store.get(KEY, []); draw(); })); draw();
+</script>
+</body>
+</html>
