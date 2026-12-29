@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>מחולל מסמכים</title>
+<link rel="stylesheet" href="kit.css">
+<style>#preview{white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext}#preview mark{background:#fdf0c8;color:inherit;padding:0 2px}</style>
+</head>
+<body>
+<main>
+<h1>מחולל מסמכים</h1>
+<p class="hint">כותבים נוסח פעם אחת, ובכל פעם ממלאים רק את הפרטים. התבניות נשמרות בדפדפן שלכם.</p>
+<div class="sheet"><label>תבנית<select id="pick"></select></label><div class="acts"><button class="link" type="button" id="edit">עריכת הנוסח</button><button class="link" type="button" id="add">תבנית חדשה</button><button class="link" type="button" id="del">מחיקה</button></div></div>
+<form class="sheet" id="editor" hidden>
+  <label>שם התבנית<input id="tName" maxlength="80"></label>
+  <label>הנוסח<small>כל פרט שמשתנה כותבים בסוגריים מסולסלים, למשל: {{שם הלקוח}}. התאריך של היום: {{היום}}</small><textarea id="tBody" style="min-height:260px" maxlength="20000"></textarea></label>
+  <button class="btn">שמירת התבנית</button><button class="btn alt" type="button" id="cancel">ביטול</button><p class="err" id="err" role="alert"></p>
+</form>
+<div id="use"><form class="sheet" id="fields"></form>
+<div class="sheet"><div id="preview"></div></div>
+<div class="sheet"><button class="btn" type="button" id="pdf">הורדה כ-PDF</button><button class="btn alt" type="button" id="share">שיתוף הקובץ</button><button class="btn alt" type="button" id="sign">שליחה לחתימה</button><button class="btn alt" type="button" id="copy">העתקת הטקסט</button><button class="link" type="button" id="clear">ניקוי הפרטים</button></div></div>
+<div id="backup"></div>
+</main>
+<script src="kit.js"></script>
+<script>
+'use strict';
+const KEY = 'docTemplates', SAMPLES = [
+  { id:'s1', name:'אישור קבלת מסמכים', body:'תאריך: {{היום}}\n\nאני, {{שם מלא}}, ת"ז {{תעודת זהות}}, מאשר/ת שקיבלתי מ{{שם המוסר}} את המסמכים הבאים:\n\n{{רשימת המסמכים}}\n\nהמסמכים נמסרו לי לצורך {{מטרה}}.' },
+  { id:'s2', name:'מכתב פנייה', body:'תאריך: {{היום}}\n\nלכבוד\n{{שם הנמען}}\n\nהנדון: {{נושא}}\n\n{{תוכן הפנייה}}\n\nאבקש את תשובתכם עד {{תאריך לתשובה}}.\n\nבברכה,\n{{שם השולח}}\n{{טלפון השולח}}' }];
+let list, now, values = {}, editing = null;
+const names = body => [...new Set([...body.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)].map(m => m[1]))].filter(n => n !== 'היום');
+const val = n => n === 'היום' ? showDay(isoDay()) : /^תאריך/.test(n) && /^\d{4}-/.test(values[n] || '') ? showDay(values[n]) : (values[n] || '').trim();
+const filled = () => now.body.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (_, n) => val(n) || '________');
+function load(id){ list = store.get(KEY, null) || SAMPLES; now = list.find(t => t.id === id) || list[0]; $('pick').replaceChildren(...list.map(t => new Option(t.name, t.id))); $('pick').value = now.id; draw(); }
+function draw(){
+  $('editor').hidden = true; $('use').hidden = false;
+  $('fields').replaceChildren(el('h2', { textContent:'הפרטים' }), ...names(now.body).map(n => { const long = /רשימ|תוכן|פירוט|הערות/.test(n), f = el(long ? 'textarea' : 'input', { value:values[n] || '', maxLength:3000, autocomplete:'off' }); if (!long) f.type = /^תאריך/.test(n) ? 'date' : /טלפון/.test(n) ? 'tel' : 'text'; f.oninput = () => { values[n] = f.value; preview(); }; return el('label', {}, n, f); }), names(now.body).length ? '' : el('p', { className:'hint', textContent:'אין בנוסח הזה פרטים שמשתנים.' }));
+  preview();
+}
+function preview(){ const parts = []; let at = 0; for (const m of now.body.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)) { parts.push(now.body.slice(at, m.index), val(m[1]) ? el('span', { textContent:val(m[1]) }) : el('mark', { textContent:m[1] })); at = m.index + m[0].length; } $('preview').replaceChildren(el('h2', { textContent:now.name }), ...parts, now.body.slice(at)); }
+function openEditor(t){ editing = t; $('tName').value = t ? t.name : ''; $('tBody').value = t ? t.body : ''; $('err').textContent = ''; $('editor').hidden = false; $('use').hidden = true; $('tName').focus(); }
+$('pick').onchange = () => load($('pick').value); $('edit').onclick = () => openEditor(now); $('add').onclick = () => openEditor(null); $('cancel').onclick = draw;
+$('del').onclick = () => { if (list.length < 2) return toast('צריכה להישאר לפחות תבנית אחת'); if (confirm(`למחוק את "${now.name}"?`)) { store.set(KEY, list.filter(t => t !== now)); load(); } };
+$('editor').onsubmit = e => { e.preventDefault(); const name = $('tName').value.trim(), body = $('tBody').value.trim(); if (!name || !body) return void ($('err').textContent = 'חסר שם או נוסח'); const t = { id:editing ? editing.id : newId(), name, body }; if (store.set(KEY, editing ? list.map(x => x.id === t.id ? t : x) : [...list, t])) { load(t.id); toast('התבנית נשמרה'); } };
+function ready(){ const miss = names(now.body).filter(n => !val(n)); return !miss.length || confirm('עדיין חסר: ' + miss.join(', ') + '. להמשיך עם קו ריק במקום?'); }
+async function make(){ const p = new Paper(); p.text(now.name, 20, { bold:true, center:true }); p.gap(12); p.text(filled(), 12); return p.pdf(); }
+$('pdf').onclick = e => ready() && busy(e.target, 'מכין...', async () => download(await make(), fileName(now.name) + '.pdf'));
+$('share').onclick = e => ready() && busy(e.target, 'מכין...', async () => shareFile(await make(), fileName(now.name) + '.pdf'));
+$('sign').onclick = () => { if (!ready()) return; const find = re => { const n = names(now.body).find(x => re.test(x)); return n ? val(n) : ''; }; toSign({ title:now.name, body:filled(), name:find(/^שם (מלא|הלקוח)/), phone:find(/טלפון הלקוח/) }); };
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(filled()); toast('הטקסט הועתק'); } catch { toast('ההעתקה נחסמה בדפדפן'); } };
+$('clear').onclick = () => { values = {}; draw(); };
+load(); $('backup').append(backupLinks(KEY, load));
+</script>
+</body>
+</html>

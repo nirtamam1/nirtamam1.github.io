@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>סריקה מהטלפון</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:14px 0}
+.shot{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:8px;text-align:center}
+.shot canvas{width:100%;height:auto;display:block;border:1px solid var(--line)}
+.shot .link{padding:6px}
+#stage{position:relative;direction:ltr;margin:0 auto 12px;touch-action:none;max-width:560px}
+#stage canvas{width:100%;display:block}#stage svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.pt{position:absolute;width:38px;height:38px;margin:-19px;border-radius:50%;border:3px solid var(--pen);background:#ffffff80;cursor:grab;touch-action:none}
+</style>
+</head>
+<body>
+<main>
+<h1>סריקה מהטלפון</h1>
+<p class="hint">מצלמים דפים, מיישרים ומקבלים PDF נקי. התמונות לא עוזבות את המכשיר.</p>
+<div class="sheet"><label class="btn" style="margin:0">צילום דף<input type="file" id="cam" accept="image/*" capture="environment" hidden></label><label class="btn alt" style="margin:8px 0 0">בחירת תמונות קיימות<input type="file" id="files" accept="image/*" multiple hidden></label></div>
+<div class="sheet" id="editor" hidden><h2>יישור הדף</h2><p class="hint">גררו את ארבע הנקודות לפינות הדף.</p><div id="stage"></div><button class="btn" type="button" id="apply">אישור</button><button class="btn alt" type="button" id="whole">כל התמונה, בלי חיתוך</button></div>
+<div id="work" hidden><div id="list"></div>
+<form class="sheet" id="opts"><div class="grid"><label>מראה<select id="look"><option value="gray">אפור ונקי</option><option value="bw">שחור לבן חד</option><option value="color">צבעוני</option></select></label><label>שם הקובץ<input id="out" value="סריקה" maxlength="80"></label></div>
+<button class="btn" id="save">הורדה כ-PDF</button><button class="btn alt" type="button" id="share">שיתוף הקובץ</button></form></div>
+</main>
+<script src="kit.js"></script>
+<script>
+'use strict';
+let shots = [], queue = [], current = null; // shot: { src: original canvas, corners, flat: straightened canvas, view }
+async function add(files){
+  for (const f of files) try {
+    const b = await createImageBitmap(f), k = Math.min(1, 2200 / Math.max(b.width, b.height)), c = el('canvas', { width:Math.round(b.width * k), height:Math.round(b.height * k) }); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close();
+    queue.push({ src:c, corners:[[.06,.05],[.94,.05],[.94,.95],[.06,.95]] });
+  } catch { toast(`אי אפשר לפתוח את "${f.name}"`); }
+  if (!current) next();
+}
+for (const id of ['cam','files']) $(id).onchange = () => { const f = [...$(id).files]; $(id).value = ''; add(f); };
+function next(){ current = queue.shift() || null; $('editor').hidden = !current; $('work').hidden = !!current || !shots.length; if (current) edit(current); }
+function edit(s){
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon'); svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('preserveAspectRatio', 'none'); poly.setAttribute('fill', '#1c3fa822'); poly.setAttribute('stroke', '#1c3fa8'); poly.setAttribute('stroke-width', '2'); poly.setAttribute('vector-effect', 'non-scaling-stroke'); svg.append(poly);
+  const place = () => { poly.setAttribute('points', s.corners.map(p => p.map(n => n * 100).join(',')).join(' ')); dots.forEach((d, i) => { d.style.left = s.corners[i][0] * 100 + '%'; d.style.top = s.corners[i][1] * 100 + '%'; }); };
+  const dots = s.corners.map((_, i) => { const d = el('div', { className:'pt' }); d.onpointerdown = e => { e.preventDefault(); d.setPointerCapture(e.pointerId); const r = $('stage').getBoundingClientRect(); d.onpointermove = m => { s.corners[i] = [Math.min(Math.max((m.clientX - r.left) / r.width, 0), 1), Math.min(Math.max((m.clientY - r.top) / r.height, 0), 1)]; place(); }; d.onpointerup = d.onpointercancel = () => { d.onpointermove = null; }; }; return d; });
+  $('stage').replaceChildren(s.src, svg, ...dots); place(); $('editor').scrollIntoView({ block:'start' });
+}
+// Maps the output rectangle onto the four corners in the photo
+function flatten(s){
+  const { width:W, height:H } = s.src, q = s.corners.map(([x, y]) => [x * (W - 1), y * (H - 1)]), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  let w = Math.max(dist(q[0], q[1]), dist(q[3], q[2])), h = Math.max(dist(q[0], q[3]), dist(q[1], q[2])); const k = Math.min(1, 1900 / Math.max(w, h)); w = Math.max(20, Math.round(w * k)); h = Math.max(20, Math.round(h * k));
+  const [[x0,y0],[x1,y1],[x2,y2],[x3,y3]] = q, dx1 = x1 - x2, dx2 = x3 - x2, sx = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, sy = y0 - y1 + y2 - y3, det = dx1 * dy2 - dx2 * dy1; if (Math.abs(det) < 1) return s.src;
+  const g = (sx * dy2 - dx2 * sy) / det, i = (dx1 * sy - sx * dy1) / det, a = x1 - x0 + g * x1, b = x3 - x0 + i * x3, d = y1 - y0 + g * y1, e = y3 - y0 + i * y3;
+  const src = s.src.getContext('2d').getImageData(0, 0, W, H).data, c = el('canvas', { width:w, height:h }), x = c.getContext('2d'), out = x.createImageData(w, h), o = out.data;
+  for (let r = 0, n = 0; r < h; r++) for (let t = 0; t < w; t++, n += 4) {
+    const u = t / (w - 1), v = r / (h - 1), z = g * u + i * v + 1, px = Math.min(Math.max((a * u + b * v + x0) / z, 0), W - 1.001), py = Math.min(Math.max((d * u + e * v + y0) / z, 0), H - 1.001), ix = px | 0, iy = py | 0, fx = px - ix, fy = py - iy, m = (iy * W + ix) * 4, below = m + W * 4;
+    for (let ch = 0; ch < 3; ch++) o[n + ch] = (src[m + ch] * (1 - fx) + src[m + 4 + ch] * fx) * (1 - fy) + (src[below + ch] * (1 - fx) + src[below + 4 + ch] * fx) * fy; o[n + 3] = 255;
+  }
+  x.putImageData(out, 0, 0); return c;
+}
+// Compares each point with the paper around it, which removes shadows
+function look(c, how){
+  const w = c.width, h = c.height, out = el('canvas', { width:w, height:h }), x = out.getContext('2d'); x.drawImage(c, 0, 0); if (how === 'color') return out;
+  const im = x.getImageData(0, 0, w, h), p = im.data, gray = new Float32Array(w * h), sum = new Float64Array((w + 1) * (h + 1)), R = Math.max(12, Math.round(Math.max(w, h) / 40));
+  for (let i = 0; i < gray.length; i++) gray[i] = p[i * 4] * .299 + p[i * 4 + 1] * .587 + p[i * 4 + 2] * .114;
+  for (let y = 0; y < h; y++) { let line = 0; for (let t = 0; t < w; t++) { line += gray[y * w + t]; sum[(y + 1) * (w + 1) + t + 1] = sum[y * (w + 1) + t + 1] + line; } }
+  for (let y = 0; y < h; y++) for (let t = 0; t < w; t++) {
+    const l = Math.max(0, t - R), r = Math.min(w, t + R), a = Math.max(0, y - R), b = Math.min(h, y + R), mean = (sum[b * (w + 1) + r] - sum[a * (w + 1) + r] - sum[b * (w + 1) + l] + sum[a * (w + 1) + l]) / ((r - l) * (b - a)), i = y * w + t, k = gray[i] / Math.max(mean, 1);
+    const v = how === 'bw' ? (k < .86 ? 0 : 255) : Math.min(255, Math.max(0, (k - .45) / .47 * 255)); p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = v;
+  }
+  x.putImageData(im, 0, 0); return out;
+}
+function done(){ const s = current; s.view = look(s.flat, $('look').value); if (!shots.includes(s)) shots.push(s); draw(); next(); }
+$('apply').onclick = e => busy(e.target, 'מיישר...', async () => { await new Promise(r => setTimeout(r, 30)); current.flat = flatten(current); done(); });
+$('whole').onclick = e => busy(e.target, 'רגע...', async () => { current.flat = current.src; done(); });
+function rotate(c){ const o = el('canvas', { width:c.height, height:c.width }), x = o.getContext('2d'); x.translate(o.width, 0); x.rotate(Math.PI / 2); x.drawImage(c, 0, 0); return o; }
+function draw(){
+  $('list').replaceChildren(...shots.map((s, i) => el('div', { className:'shot' }, s.view, el('div', {}, 'עמוד ' + (i + 1)), link('סיבוב', () => { s.flat = rotate(s.flat); s.view = rotate(s.view); draw(); }), link('יישור', () => { current = s; $('work').hidden = true; $('editor').hidden = false; edit(s); }), link('הקודם', () => { [shots[i], shots[i - 1]] = [shots[i - 1], shots[i]]; draw(); }, { disabled:!i }), link('מחיקה', () => { shots.splice(i, 1); draw(); $('work').hidden = !shots.length; }))));
+}
+$('look').onchange = () => { shots.forEach(s => s.view = look(s.flat, $('look').value)); draw(); };
+const make = () => canvasesToPdf(shots.map(s => s.view), true);
+$('opts').onsubmit = e => { e.preventDefault(); busy($('save'), 'מכין...', async () => { download(await make(), fileName($('out').value) + '.pdf'); toast('הקובץ נשמר'); }); };
+$('share').onclick = e => busy(e.target, 'מכין...', async () => shareFile(await make(), fileName($('out').value) + '.pdf'));
+window.addEventListener('beforeunload', e => { if (shots.length) e.preventDefault(); });
+</script>
+</body>
+</html>

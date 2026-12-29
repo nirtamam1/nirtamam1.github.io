@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>שעון עבודה</title>
+<link rel="stylesheet" href="kit.css">
+<style>#big{font-size:46px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;margin:4px 0 8px}</style>
+</head>
+<body>
+<main>
+<h1>שעון עבודה</h1>
+<p class="hint">שעות לפי לקוח ונושא, עם דוח חודשי לחיוב.</p>
+<div class="sheet"><div id="big" role="timer">00:00:00</div><div class="grid"><label>לקוח<input id="client" list="clients" maxlength="80"></label><label>על מה עובדים<input id="task" maxlength="200"></label></div><datalist id="clients"></datalist><button class="btn" type="button" id="go">התחלה</button></div>
+<div class="sheet"><h2>הדוח</h2><div class="grid"><label>חודש<input type="month" id="month"></label><label>לקוח<select id="who"></select></label><label>תעריף לשעה בש"ח<input type="number" id="rate" min="0" step="0.01" placeholder="לא חובה"></label></div><div id="sum"></div><div class="acts"><button class="link" type="button" id="pdf">דוח PDF</button><button class="link" type="button" id="xls">הורדה לאקסל</button><button class="link" type="button" id="add">הוספה ידנית</button></div></div>
+<form class="sheet" id="form" hidden novalidate><h2 id="fTitle"></h2><div class="grid"><label>לקוח<input id="f_c" list="clients" maxlength="80"></label><label>על מה<input id="f_t" maxlength="200"></label><label>תאריך<input type="date" id="f_d"></label><label>התחלה<input type="time" id="f_a"></label><label>סיום<input type="time" id="f_b"></label></div><button class="btn">שמירה</button><button class="btn alt" type="button" id="cancel">ביטול</button><p class="err" id="err" role="alert"></p></form>
+<div id="list"></div><div id="backup"></div>
+</main>
+<script src="kit.js"></script>
+<script>
+'use strict';
+const KEY = 'workHours'; let data = store.get(KEY, []), run = store.get('workNow', null), editing = null; // entry: { id, c, t, a, b } with times in ms
+const hm = ms => { const m = Math.round(ms / 6e4); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; }, clock = ms => new Date(ms).toLocaleTimeString('he-IL', { hour:'2-digit', minute:'2-digit' }), day = ms => isoDay(new Date(ms));
+const save = () => { store.set(KEY, data); draw(); };
+function tick(){ const s = run ? Math.max(0, Math.floor((Date.now() - run.a) / 1000)) : 0; $('big').textContent = [s / 3600, s / 60 % 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':'); $('go').textContent = run ? 'סיום ושמירה' : 'התחלה'; }
+setInterval(tick, 1000);
+$('go').onclick = () => {
+  const c = $('client').value.trim(), t = $('task').value.trim(); if (!c) return void ($('client').focus(), toast('קודם כתבו לאיזה לקוח'));
+  if (!run) { run = { a:Date.now(), c, t }; store.set('workNow', run); } else { const b = Date.now(); if (b - run.a >= 3e4) { data.push({ id:newId(), c, t, a:run.a, b }); toast('נשמר: ' + hm(b - run.a)); } else toast('פחות מחצי דקה, לא נשמר'); run = null; store.set('workNow', null); $('task').value = ''; $('month').value = isoDay().slice(0, 7); save(); } tick();
+};
+$('client').oninput = $('task').oninput = () => { if (run) { run.c = $('client').value.trim(); run.t = $('task').value.trim(); store.set('workNow', run); } };
+const shown = () => data.filter(e => day(e.a).startsWith($('month').value) && (!$('who').value || e.c === $('who').value)).sort((x, y) => y.a - x.a), hours = l => l.reduce((s, e) => s + Math.round((e.b - e.a) / 6e4), 0) * 6e4;
+function draw(){
+  const names = [...new Set(data.map(e => e.c))].sort((a, b) => a.localeCompare(b, 'he')), keep = $('who').value; $('clients').replaceChildren(...names.map(n => el('option', { value:n }))); $('who').replaceChildren(new Option('כולם', ''), ...names.map(n => new Option(n, n))); $('who').value = names.includes(keep) ? keep : '';
+  const l = shown(), rate = +$('rate').value || 0, by = {}; l.forEach(e => (by[e.c] ||= []).push(e)); const line = (n, x, b) => el('tr', { style:b ? 'font-weight:700' : '' }, el('td', { textContent:n }), el('td', { className:'num', textContent:hm(x) }), rate > 0 && el('td', { className:'num', textContent:money(Math.round(x / 36e5 * rate * 100) / 100) }));
+  $('sum').replaceChildren(l.length ? el('table', {}, Object.entries(by).map(([n, x]) => line(n, hours(x))), line('סך הכול', hours(l), true)) : el('p', { className:'hint', textContent:'אין שעות בחודש הזה.' }));
+  $('list').replaceChildren(l.length ? el('div', { className:'sheet' }, l.map(e => el('div', { className:'row' }, el('div', { className:'bar' }, el('strong', { textContent:e.c }), el('span', { className:'num', textContent:hm(e.b - e.a) })), el('div', { className:'hint', textContent:`${showDay(day(e.a))}, ${clock(e.a)} עד ${clock(e.b)}${e.t ? ' | ' + e.t : ''}` }), el('div', { className:'acts' }, link('עריכה', () => open(e)), link('מחיקה', () => { if (confirm('למחוק את הרישום?')) { data = data.filter(x => x !== e); save(); } }))))) : '');
+}
+function open(e){ editing = e; $('fTitle').textContent = e ? 'עריכת רישום' : 'הוספה ידנית'; const t = ms => new Date(ms - new Date(ms).getTimezoneOffset() * 6e4).toISOString().slice(11, 16); $('f_c').value = e ? e.c : $('who').value; $('f_t').value = e ? e.t : ''; $('f_d').value = e ? day(e.a) : isoDay(); $('f_a').value = e ? t(e.a) : ''; $('f_b').value = e ? t(e.b) : ''; $('err').textContent = ''; $('form').hidden = false; $('form').scrollIntoView({ block:'center' }); }
+$('add').onclick = () => open(null); $('cancel').onclick = () => { $('form').hidden = true; };
+$('form').onsubmit = ev => { ev.preventDefault(); const c = $('f_c').value.trim(), at = x => new Date($('f_d').value + 'T' + x).getTime(), a = at($('f_a').value); let b = at($('f_b').value); if (!c) return void ($('err').textContent = 'חסר לקוח'); if (!a || !b) return void ($('err').textContent = 'חסרים תאריך או שעות'); if (b === a) return void ($('err').textContent = 'שעת הסיום זהה לשעת ההתחלה'); if (b < a) { if (!confirm('שעת הסיום לפני ההתחלה. לרשום שהעבודה נגמרה למחרת?')) return; const d = new Date(b); d.setDate(d.getDate() + 1); b = d.getTime(); } const e = editing || { id:newId() }; Object.assign(e, { c, t:$('f_t').value.trim(), a, b }); if (!editing) data.push(e); $('form').hidden = true; $('month').value = day(a).slice(0, 7); save(); };
+$('month').onchange = $('who').onchange = draw; $('rate').oninput = () => { store.set('workRate', $('rate').value); draw(); };
+const title = () => `דוח שעות ${$('month').value.split('-').reverse().join('/')}${$('who').value ? ' - ' + $('who').value : ''}`;
+$('xls').onclick = () => { const l = shown().reverse(); if (!l.length) return toast('אין שעות בחודש הזה'); csv([['תאריך','לקוח','נושא','התחלה','סיום','שעות'], ...l.map(e => [showDay(day(e.a)), e.c, e.t, clock(e.a), clock(e.b), (Math.round((e.b - e.a) / 6e4) / 60).toFixed(2)])], fileName(title()) + '.csv'); };
+$('pdf').onclick = e => { const l = shown().reverse(); if (!l.length) return toast('אין שעות בחודש הזה'); busy(e.target, 'מכין...', async () => { const p = new Paper(), cols = [.62, .2, .18], rate = +$('rate').value || 0; p.text(title(), 19, { bold:true }); p.gap(12); p.row(['פירוט', 'תאריך', 'שעות'], cols, { bold:true, fill:'#e9edf3' }); l.forEach(x => p.row([[!$('who').value && x.c, x.t || 'עבודה'].filter(Boolean).join(': '), showDay(day(x.a)), hm(x.b - x.a)], cols)); p.gap(8); p.row(['סך הכול שעות', hm(hours(l))], [.7, .3], { bold:true, size:13 }); if (rate) p.row([`לתשלום, לפי ${money(rate)} לשעה`, money(Math.round(hours(l) / 36e5 * rate * 100) / 100)], [.7, .3], { bold:true, size:13 }); download(await p.pdf(), fileName(title()) + '.pdf'); }); };
+$('month').value = isoDay().slice(0, 7); $('rate').value = store.get('workRate', ''); if (run) { $('client').value = run.c; $('task').value = run.t; } tick(); draw(); $('backup').append(backupLinks(KEY, () => { data = store.get(KEY, []); draw(); }));
+</script>
+</body>
+</html>

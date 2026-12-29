@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>תיאום פגישה</title>
+<link rel="stylesheet" href="kit.css">
+<style>.slot{display:block;width:100%;min-height:54px;margin:8px 0;padding:10px 14px;font:inherit;font-weight:700;text-align:right;background:#fff;color:var(--pen);border:1px solid var(--pen);border-radius:6px;cursor:pointer}.slot[aria-pressed=true]{background:var(--pen);color:#fff}</style>
+</head>
+<body>
+<script>if (/^#m=/.test(location.hash)) document.body.dataset.guest = '1';</script>
+<main>
+<section id="host" hidden>
+  <h1>תיאום פגישה</h1><p class="hint">מציעים כמה מועדים בקישור אחד. הלקוח בוחר, והתשובה מגיעה אליכם בוואטסאפ.</p>
+  <form class="sheet" id="form" novalidate><div class="grid"><label>השם שלכם<input id="name" maxlength="60"></label><label>הטלפון שלכם<input type="tel" id="phone"></label><label>נושא הפגישה<input id="topic" maxlength="80" placeholder="למשל: פגישת היכרות"></label><label>מקום או קישור<input id="place" maxlength="150" placeholder="כתובת, זום או שיחת טלפון"></label><label>משך<select id="len"><option value="15">15 דקות</option><option value="30" selected>30 דקות</option><option value="45">45 דקות</option><option value="60">שעה</option><option value="90">שעה וחצי</option></select></label></div>
+  <h2>מועדים להצעה</h2><div id="slots"></div>
+  <div class="grid"><label>תאריך<input type="date" id="d"></label><label>שעה<input type="time" id="t" step="300"></label></div><button class="btn alt" type="button" id="addSlot">הוספת המועד</button>
+  <button class="btn" style="margin-top:18px">יצירת הקישור</button><p class="err" id="err" role="alert"></p></form>
+  <div class="sheet" id="ready" hidden><h2>הקישור מוכן</h2><label>הקישור<input id="url" readonly dir="ltr"></label><button class="btn" type="button" id="copy">העתקת הקישור</button><a class="btn alt" id="wa" target="_blank" rel="noopener">שליחה בוואטסאפ</a><a class="btn alt" id="see" target="_blank" rel="noopener">ככה הלקוח רואה את זה</a><p class="hint" style="margin-top:10px">הכלי לא מחובר ליומן שלכם. שמרו את המועדים שהצעתם פנויים עד שתגיע תשובה.</p></div>
+</section>
+<section id="guest" hidden><h1 id="gTitle"></h1><p id="gInfo"></p><div id="gSlots"></div><p class="hint" id="gNone" hidden>כל המועדים בקישור הזה כבר עברו. בקשו קישור חדש.</p>
+  <div class="sheet" id="gDone" hidden><label>השם שלכם<input id="gName" maxlength="60" autocomplete="name"></label><a class="btn" id="gSend" target="_blank" rel="noopener">אישור המועד בוואטסאפ</a><a class="btn alt" id="gCal" target="_blank" rel="noopener">הוספה ליומן Google</a><p class="hint" style="margin-top:10px">המועד נקבע רק אחרי שליחת ההודעה.</p></div>
+  <p><a id="gOther" target="_blank" rel="noopener">אף מועד לא מתאים לי</a></p></section>
+</main>
+<script src="kit.js"></script>
+<script>
+'use strict';
+let slots = [], m = null, chosen = '';
+const stamp = s => { const [d, t] = s.split('T'), day = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'][new Date(d + 'T00:00:00Z').getUTCDay()]; return `יום ${day}, ${showDay(d)}, ${t}`; };
+// Israel time now, so a link opened abroad still hides past times correctly
+const nowIL = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone:'Asia/Jerusalem', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23' }).formatToParts(new Date()).map(x => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; };
+const pack = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unpack = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+function drawSlots(){ $('slots').replaceChildren(...slots.map(s => el('div', { className:'bar' }, el('span', { textContent:stamp(s) }), link('הסרה', () => { slots = slots.filter(x => x !== s); drawSlots(); })))); $('ready').hidden = true; }
+$('addSlot').onclick = () => { const s = $('d').value + 'T' + $('t').value; $('err').textContent = ''; if (!$('d').value || !$('t').value) return void ($('err').textContent = 'צריך לבחור תאריך ושעה'); if (s <= nowIL()) return void ($('err').textContent = 'המועד הזה כבר עבר'); if (slots.length >= 12) return void ($('err').textContent = 'אפשר להציע עד 12 מועדים'); if (!slots.includes(s)) slots = [...slots, s].sort(); drawSlots(); };
+$('form').onsubmit = e => {
+  e.preventDefault(); const v = id => $(id).value.trim(); $('err').textContent = !v('name') ? 'חסר השם שלכם' : !/^\d{9,15}$/.test(intl(v('phone'))) ? 'הטלפון לא תקין' : !slots.length ? 'צריך להוסיף לפחות מועד אחד' : ''; if ($('err').textContent) return;
+  store.set('meetMe', { name:v('name'), phone:v('phone'), place:v('place') }); const url = location.href.split('#')[0] + '#m=' + pack({ n:v('name'), p:intl(v('phone')), t:v('topic') || 'פגישה', w:v('place'), l:+v('len'), s:slots });
+  $('url').value = $('see').href = url; $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(`היי, אפשר לבחור כאן מועד ל${v('topic') || 'פגישה'} עם ${v('name')}:\n${url}`); $('ready').hidden = false; $('ready').scrollIntoView({ block:'start' });
+};
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('url').value); toast('הקישור הועתק'); } catch { $('url').select(); } };
+function pick(s){
+  chosen = s; [...$('gSlots').children].forEach(b => b.setAttribute('aria-pressed', b.slot_ === s)); $('gDone').hidden = false;
+  const [d, t] = s.split('T'), end = new Date(new Date(s + ':00Z').getTime() + m.l * 6e4).toISOString().slice(0, 16), z = x => x.replace(/[-:]/g, '') + '00'; const who = $('gName').value.trim();
+  $('gSend').href = waLink(m.p, `היי ${m.n}, ${who ? 'כאן ' + who + '. ' : ''}מתאים לי: ${stamp(s)} (${m.t}).`); $('gCal').href = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action:'TEMPLATE', text:`${m.t} עם ${m.n}`, dates:`${z(s)}/${z(end)}`, ctz:'Asia/Jerusalem', location:m.w || '' });
+}
+$('gName').oninput = () => pick(chosen);
+if (document.body.dataset.guest) {
+  try { m = unpack(location.hash.slice(3)); if (!/^\d{9,15}$/.test(m.p) || !Array.isArray(m.s) || !m.s.every(x => /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(x)) || !(m.l > 0)) throw 0; } catch { m = null; }
+  $('guest').hidden = false;
+  if (!m) { $('gTitle').textContent = 'הקישור לא שלם'; $('gInfo').textContent = 'בקשו מהשולח לשלוח אותו שוב.'; $('gOther').hidden = true; }
+  else { document.title = String(m.t); $('gTitle').textContent = `${m.t} עם ${m.n}`; $('gInfo').textContent = [`${m.l} דקות`, m.w].filter(Boolean).join(' | ') + '. בחרו מועד לפי שעון ישראל:'; const open = m.s.filter(s => s > nowIL()); $('gSlots').replaceChildren(...open.map(s => Object.assign(el('button', { type:'button', className:'slot', textContent:stamp(s), onclick:() => { pick(s); $('gDone').scrollIntoView({ block:'nearest', behavior:'smooth' }); } }), { slot_:s }))); $('gNone').hidden = !!open.length; $('gOther').href = waLink(m.p, `היי ${m.n}, אף אחד מהמועדים ל${m.t} לא מתאים לי. אפשר להציע אחרים?`); }
+} else { $('host').hidden = false; const s = store.get('meetMe', {}); for (const k of ['name','phone','place']) $(k).value = s[k] || ''; $('d').min = isoDay(); }
+window.addEventListener('hashchange', () => location.reload());
+</script>
+</body>
+</html>

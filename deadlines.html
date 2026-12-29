@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>מחשבון מועדים</title>
+<link rel="stylesheet" href="kit.css">
+<style>#answer{font-size:30px;font-weight:800;line-height:1.25;margin:0}</style>
+</head>
+<body>
+<main>
+<h1>מחשבון מועדים</h1>
+<p class="hint">מתי נגמרים 30 יום, ומה קורה כשזה נופל על שבת או חג.</p>
+<form class="sheet" id="form"><div class="grid"><label>התאריך שממנו סופרים<input type="date" id="from"></label><label>כמה<input type="number" id="n" min="1" max="3650" value="30"></label><label>יחידה<select id="unit"><option value="d">ימים</option><option value="w">ימי עבודה</option><option value="m">חודשים</option></select></label><label>כיוון<select id="dir"><option value="1">קדימה</option><option value="-1">אחורה</option></select></label></div>
+<label class="check"><input type="checkbox" id="roll" checked><span>אם המועד נופל על יום מנוחה, לעבור ליום העבודה הקרוב</span></label>
+<label class="check"><input type="checkbox" id="fri"><span>להתייחס גם ליום שישי כיום מנוחה</span></label>
+<h2 style="margin-top:14px">תקופות שלא סופרים</h2><p class="hint">למשל פגרה. הזינו את התאריכים שחלים במקרה שלכם.</p><div id="gaps"></div><button class="link" type="button" id="addGap">הוספת תקופה</button></form>
+<div class="sheet" aria-live="polite"><p class="hint" style="margin:0">המועד האחרון</p><p id="answer"></p><p id="why" class="hint" style="white-space:pre-line;margin-top:8px"></p><a class="btn alt" id="cal" target="_blank" rel="noopener">הוספת תזכורת ליומן, 3 ימים לפני</a></div>
+<p class="hint"><strong>זה כלי עזר, לא ייעוץ משפטי.</strong> היום הראשון לא נספר. ימי המנוחה הם שבתות, חגי ישראל שהם ימי שבתון ויום העצמאות. חול המועד, ערבי חג ופגרות לא נכללים. לפני שמסתמכים על התאריך, בדקו את הדין שחל על המועד שלכם.</p>
+</main>
+<script src="kit.js"></script>
+<script>
+'use strict';
+const D = 864e5, ms = s => Date.parse(s + 'T00:00:00Z'), iso = t => new Date(t).toISOString().slice(0, 10), heb = new Intl.DateTimeFormat('en-u-ca-hebrew', { timeZone:'UTC', day:'numeric', month:'long' });
+const HOLY = { 'Tishri 1':'ראש השנה', 'Tishri 2':'ראש השנה', 'Tishri 10':'יום כיפור', 'Tishri 15':'סוכות', 'Tishri 22':'שמיני עצרת', 'Nisan 15':'פסח', 'Nisan 21':'שביעי של פסח', 'Sivan 6':'שבועות' };
+function hebrew(t){ const p = Object.fromEntries(heb.formatToParts(t).map(x => [x.type, x.value])); return p.month + ' ' + p.day; }
+function rest(t, fri){
+  const w = new Date(t).getUTCDay(), h = hebrew(t); if (HOLY[h]) return HOLY[h];
+  // Independence Day moves when 5 Iyar is next to Shabbat
+  if (h === 'Iyar 5' && ![1, 5, 6].includes(w) || h === 'Iyar 6' && w === 2 || (h === 'Iyar 3' || h === 'Iyar 4') && w === 4) return 'יום העצמאות';
+  return w === 6 ? 'שבת' : w === 5 && fri ? 'יום שישי' : '';
+}
+function addMonths(t, n){ const d = new Date(t), y = d.getUTCFullYear(), m = d.getUTCMonth() + n; return Date.UTC(y, m, Math.min(d.getUTCDate(), new Date(Date.UTC(y, m + 1, 0)).getUTCDate())); }
+function compute({ from, n, unit, dir, roll, fri, gaps }){
+  let t = ms(from), skipped = 0; const notes = [], out = x => gaps.some(([a, b]) => x >= ms(a) && x <= ms(b));
+  if (unit === 'm') { t = addMonths(t, n * dir); if (gaps.length) { const lo = Math.min(ms(from) + D * dir, t), hi = Math.max(ms(from) + D * dir, t); let extra = 0; for (let x = lo; x <= hi; x += D) if (out(x)) extra++; while (extra) { t += D * dir; if (out(t)) skipped++; else extra--; } skipped += [...Array(Math.round((hi - lo) / D) + 1)].filter((_, i) => out(lo + i * D)).length; } }
+  else for (let left = n; left; ) { t += D * dir; if (out(t)) skipped++; else if (unit === 'w' && rest(t, fri)) skipped++; else left--; }
+  if (skipped) notes.push(unit === 'w' ? `${skipped} ימי מנוחה או ימים בתקופות שהוחרגו לא נספרו.` : `${skipped} ימים בתקופות שהוחרגו לא נספרו.`);
+  if (roll) while (rest(t, fri) || out(t)) { notes.push(`${showDay(iso(t))} הוא ${rest(t, fri) || 'בתקופה שהוחרגה'}, ולכן המועד זז.`); t += D * dir; } else if (rest(t, fri)) notes.push('שימו לב: המועד נופל על ' + rest(t, fri) + '.');
+  return { t, notes:notes.length > 8 ? [...notes.slice(0, 3), 'המועד זז עד סוף התקופה.'] : notes };
+}
+function draw(){
+  const gaps = [...$('gaps').children].map(g => [...g.querySelectorAll('input')].map(i => i.value)).filter(g => g[0] && g[1] && g[0] <= g[1]), n = Math.floor(+$('n').value), ok = $('from').value && n >= 1 && n <= 3650; $('cal').hidden = !ok; if (!ok) { $('answer').textContent = 'בחרו תאריך וכמות'; $('why').textContent = ''; return; }
+  const r = compute({ from:$('from').value, n, unit:$('unit').value, dir:+$('dir').value, roll:$('roll').checked, fri:$('fri').checked, gaps }), day = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'][new Date(r.t).getUTCDay()];
+  $('answer').textContent = `יום ${day}, ${showDay(iso(r.t))}`; $('why').textContent = r.notes.join('\n'); const a = iso(r.t - 3 * D).replace(/-/g, ''); $('cal').href = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action:'TEMPLATE', text:'בעוד 3 ימים: מועד אחרון ' + showDay(iso(r.t)), dates:`${a}T090000/${a}T091500`, ctz:'Asia/Jerusalem' });
+}
+$('addGap').onclick = () => { const g = el('div', { className:'grid' }, el('label', {}, 'מתאריך', el('input', { type:'date' })), el('label', {}, 'עד תאריך (כולל)', el('input', { type:'date' })), link('הסרה', () => { g.remove(); draw(); })); $('gaps').append(g); };
+$('from').value = isoDay(); $('form').oninput = $('form').onchange = draw; $('form').onsubmit = e => e.preventDefault(); draw();
+</script>
+</body>
+</html>

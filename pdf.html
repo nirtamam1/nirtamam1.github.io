@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>עריכת PDF</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:14px 0}
+.thumb{background:var(--paper);border:2px solid var(--line);border-radius:6px;padding:8px}
+.thumb.on{border-color:var(--pen);background:#eef2fc}
+.thumb .page{margin:0 auto;cursor:pointer;touch-action:auto}
+.thumb .bar{gap:0}.thumb .link{padding:6px;font-size:20px;line-height:1;text-decoration:none;min-width:34px}
+.stick{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0;border-bottom:1px solid var(--line)}
+</style>
+</head>
+<body>
+<main class="wide">
+<h1>עריכת PDF</h1>
+<p class="hint">איחוד, פיצול, סיבוב, מחיקה, מספור וחותמת. הקבצים לא עוזבים את המחשב שלכם.</p>
+<div class="drop" id="drop"><label style="margin:0">הוספת קבצים<small>PDF, JPG או PNG. כמה קבצים יתחברו לאחד, לפי הסדר.</small><input type="file" id="files" multiple accept="application/pdf,image/*"></label></div>
+<div id="work" hidden>
+  <div class="stick"><div class="acts"><strong id="count" style="padding:0 8px"></strong><button class="link" type="button" id="all">בחירת הכול</button><button class="link need" type="button" id="turn">סיבוב</button><button class="link need" type="button" id="del">מחיקה</button><button class="link need" type="button" id="first">להתחלה</button><button class="link need" type="button" id="last">לסוף</button><button class="link need" type="button" id="split">שמירת הנבחרים כקובץ נפרד</button></div></div>
+  <div id="grid"></div>
+  <form class="sheet" id="opts">
+    <label class="check"><input type="checkbox" id="numbers"><span>מספור עמודים בתחתית</span></label>
+    <div class="grid"><label>חותמת על כל עמוד (לא חובה)<input id="stamp" maxlength="40" list="stamps" placeholder="למשל: העתק"><datalist id="stamps"><option>העתק</option><option>טיוטה</option><option>חסוי</option><option>שולם</option></datalist></label>
+    <label>מיקום החותמת<select id="where"><option value="mid">באלכסון, שקופה</option><option value="top">למעלה בצד שמאל</option></select></label></div>
+    <label>שם הקובץ<input id="out" maxlength="80"></label>
+    <button class="btn" id="save">שמירת הקובץ</button>
+  </form>
+</div>
+</main>
+<script src="kit.js"></script>
+<script>
+'use strict';
+let pages = []; // { doc: original bytes, i: page index, turn, on, div }
+async function add(files){
+  for (const f of files) {
+    try {
+      const bytes = await asPdf(f); await editPdf(bytes); const pdf = await viewPdf(bytes); if (!pages.length) $('out').value = f.name.replace(/\.[^.]+$/, '') + ' ערוך';
+      for (let i = 0; i < pdf.numPages; i++) pages.push({ doc:bytes, i, turn:0, on:false, page:await pdf.getPage(i + 1) });
+    } catch (e) { toast(e.shown ? `${f.name}: ${e.message}` : 'לא הצלחתי לפתוח את ' + f.name); }
+  }
+  draw();
+}
+function draw(){
+  $('work').hidden = !pages.length; const on = pages.filter(p => p.on).length;
+  $('count').textContent = on ? `נבחרו ${on} מתוך ${pages.length}` : `${pages.length} עמודים`; $('all').textContent = on === pages.length ? 'ביטול הבחירה' : 'בחירת הכול';
+  document.querySelectorAll('.need').forEach(b => b.disabled = !on);
+  const move = (i, d) => { [pages[i], pages[i + d]] = [pages[i + d], pages[i]]; draw(); };
+  $('grid').replaceChildren(...pages.map((p, i) => {
+    if (!p.div || p.drawn !== p.turn) { p.div = pageView(p.page, p.turn); p.drawn = p.turn; }
+    p.div.onclick = () => { p.on = !p.on; draw(); };
+    return el('div', { className:'thumb' + (p.on ? ' on' : '') }, p.div, el('div', { className:'bar' }, link('→', () => move(i, -1), { disabled:!i, ariaLabel:'הזזה אחורה' }), el('label', { className:'check', style:'margin:0;align-items:center' }, el('input', { type:'checkbox', checked:p.on, style:'margin:0', onchange(){ p.on = !p.on; draw(); } }), el('span', { textContent:i + 1 })), link('←', () => move(i, 1), { disabled:i === pages.length - 1, ariaLabel:'הזזה קדימה' })));
+  }));
+}
+dropZone($('drop'), $('files'), add);
+$('all').onclick = () => { const v = !pages.every(p => p.on); pages.forEach(p => p.on = v); draw(); };
+$('turn').onclick = () => { pages.forEach(p => { if (p.on) p.turn = (p.turn + 90) % 360; }); draw(); };
+$('del').onclick = () => { pages = pages.filter(p => !p.on); draw(); };
+$('first').onclick = () => { pages = [...pages.filter(p => p.on), ...pages.filter(p => !p.on)]; draw(); };
+$('last').onclick = () => { pages = [...pages.filter(p => !p.on), ...pages.filter(p => p.on)]; draw(); };
+async function build(list){
+  await lib('pdflib'); const out = await PDFLib.PDFDocument.create(), cache = new Map();
+  for (const p of list) {
+    if (!cache.has(p.doc)) cache.set(p.doc, await editPdf(p.doc));
+    const [page] = await out.copyPages(cache.get(p.doc), [p.i]); page.setRotation(PDFLib.degrees((page.getRotation().angle + p.turn) % 360)); out.addPage(page);
+  }
+  const text = $('stamp').value.trim();
+  if (text) for (const page of out.getPages()) {
+    const s = seen(page), size = Math.min(110, Math.hypot(s.w, s.h) * .9 / Math.max(3, text.length * .62));
+    await ($('where').value === 'mid' ? putText(out, page, text, size, (s, t) => [(s.w - t.w) / 2, (s.h - t.h) / 2], { bold:true, turn:-45, alpha:.18, color:'#a8431c' }) : putText(out, page, text, 20, () => [24, 18], { bold:true, color:'#a8431c' }));
+  }
+  if ($('numbers').checked) await numberPages(out);
+  return out.save();
+}
+$('split').onclick = e => busy(e.target, 'שומר...', async () => { const on = pages.filter(p => p.on); download(await build(on), fileName($('out').value) + ' - חלק.pdf'); toast(on.length === 1 ? 'העמוד נשמר בקובץ נפרד' : `נשמרו ${on.length} עמודים בקובץ נפרד`); });
+$('opts').onsubmit = e => { e.preventDefault(); busy($('save'), 'שומר...', async () => { download(await build(pages), fileName($('out').value) + '.pdf'); toast('הקובץ נשמר'); }); };
+window.addEventListener('beforeunload', e => { if (pages.length) e.preventDefault(); });
+</script>
+</body>
+</html>

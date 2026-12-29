@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>בונה נספחים</title>
+<link rel="stylesheet" href="kit.css">
+<style>.item{display:grid;grid-template-columns:44px 1fr;gap:0 10px;border-top:1px solid var(--line);padding:12px 0}.tag{font-size:24px;font-weight:800;color:var(--pen)}.item label{margin:0}</style>
+</head>
+<body>
+<main>
+<h1>בונה נספחים</h1>
+<p class="hint">כמה קבצים הופכים ל-PDF אחד עם תוכן עניינים, שערים ומספור רציף. הקבצים לא עוזבים את המחשב שלכם.</p>
+<div class="drop" id="drop"><label style="margin:0">הוספת נספחים<small>PDF, JPG או PNG. אפשר לבחור כמה יחד או לגרור לכאן.</small><input type="file" id="files" multiple accept="application/pdf,image/*"></label></div>
+<div class="sheet" id="listBox" hidden><h2>הנספחים לפי הסדר</h2><div id="list"></div></div>
+<form class="sheet" id="opts">
+  <label>מסמך ראשי לפני הנספחים (לא חובה)<small id="mainName">למשל כתב התביעה. הוא יופיע ראשון, לפני תוכן העניינים.</small><input type="file" id="mainFile" accept="application/pdf"></label>
+  <div class="grid"><label>כותרת תוכן העניינים<input id="tocTitle" value="רשימת נספחים" maxlength="80"></label>
+  <label>סימון הנספחים<select id="marks"><option value="num">1, 2, 3</option><option value="heb">א, ב, ג</option></select></label>
+  <label>מספר העמוד הראשון<input type="number" id="start" value="1" min="1" max="9999"></label></div>
+  <label class="check"><input type="checkbox" id="covers" checked><span>דף שער לפני כל נספח</span></label>
+  <label class="check"><input type="checkbox" id="numbers" checked><span>מספור רציף בתחתית כל עמוד</span></label>
+  <label>שם הקובץ<input id="out" value="נספחים" maxlength="80"></label>
+  <button class="btn" id="make">יצירת הקובץ</button><p class="err" id="err" role="alert"></p>
+</form>
+</main>
+<script src="kit.js"></script>
+<script>
+'use strict';
+let items = [], main = null;
+const HEB = ['','א','ב','ג','ד','ה','ו','ז','ח','ט','י','כ','ל','מ','נ','ס','ע','פ','צ','ק'];
+function mark(i){ // 1-based; Hebrew letters as numbers, with the usual ט"ו and ט"ז
+  if ($('marks').value === 'num') return String(i);
+  if (i > 99) return String(i);
+  const t = Math.floor(i / 10), u = i % 10; if (i === 15) return 'ט"ו'; if (i === 16) return 'ט"ז';
+  const s = (t ? HEB[9 + t] : '') + (u ? HEB[u] : ''); return s.length > 1 ? s[0] + '"' + s[1] : s;
+}
+async function add(files){
+  for (const f of files) {
+    try { const bytes = await asPdf(f), n = (await editPdf(bytes)).getPageCount(); items.push({ title:f.name.replace(/\.[^.]+$/, ''), bytes, n }); }
+    catch (e) { toast(e.shown ? `${f.name}: ${e.message}` : 'לא הצלחתי לפתוח את ' + f.name); }
+  }
+  draw();
+}
+function draw(){
+  $('listBox').hidden = !items.length;
+  const move = (i, d) => { [items[i], items[i + d]] = [items[i + d], items[i]]; draw(); };
+  $('list').replaceChildren(...items.map((it, i) => el('div', { className:'item' }, el('div', { className:'tag', textContent:mark(i + 1) }),
+    el('div', {}, el('label', {}, el('input', { value:it.title, maxLength:200, ariaLabel:'שם הנספח', oninput(e){ it.title = e.target.value; } })),
+      el('div', { className:'acts' }, el('span', { className:'hint', textContent:it.n === 1 ? 'עמוד אחד' : it.n + ' עמודים', style:'padding:0 8px' }), link('למעלה', () => move(i, -1), { disabled:!i }), link('למטה', () => move(i, 1), { disabled:i === items.length - 1 }), link('הסרה', () => { items.splice(i, 1); draw(); }))))));
+}
+dropZone($('drop'), $('files'), add); $('marks').onchange = draw;
+$('mainFile').onchange = async () => {
+  const f = $('mainFile').files[0]; main = null;
+  if (f) try { const bytes = await asPdf(f); await editPdf(bytes); main = bytes; $('mainName').textContent = f.name; } catch (e) { $('mainFile').value = ''; toast(e.message); }
+};
+// Table of contents: lines are laid out first, page numbers are filled in later
+function toc(numbers){
+  const p = new Paper(), spots = []; p.text($('tocTitle').value || 'רשימת נספחים', 22, { bold:true, center:true }); p.gap(14);
+  p.row(['נספח', 'עמוד'], [.86, .14], { bold:true, size:12 });
+  items.forEach((it, i) => {
+    const text = `${mark(i + 1)}.  ${it.title.trim() || 'ללא שם'}`, before = p.pages.length; let y = p.y;
+    p.row([text, numbers ? String(numbers[i]) : '0'], [.86, .14], { size:12 }); if (p.pages.length > before) y = p.M;
+    spots.push({ page:p.pages.length - 1, y, h:p.y - y });
+  });
+  return { p, spots };
+}
+$('opts').onsubmit = async e => {
+  e.preventDefault(); $('err').textContent = '';
+  if (!items.length) return void ($('err').textContent = 'צריך להוסיף לפחות נספח אחד');
+  await busy($('make'), 'בונה את הקובץ...', async () => {
+    await lib('pdflib'); const doc = await PDFLib.PDFDocument.create(), covers = $('covers').checked, start = Math.max(1, Math.floor(+$('start').value) || 1);
+    const append = async bytes => { const src = await editPdf(bytes); (await doc.copyPages(src, src.getPageIndices())).forEach(p => doc.addPage(p)); };
+    if (main) await append(main);
+    const tocAt = doc.getPageCount(); let at = tocAt + toc().p.pages.length; const first = items.map(it => { const x = at; at += it.n + (covers ? 1 : 0); return x; });
+    const { p, spots } = toc(first.map(n => n + start)); await append(await p.pdf());
+    for (let i = 0; i < items.length; i++) {
+      if (covers) { const c = new Paper(); c.gap(260); c.text('נספח ' + mark(i + 1), 46, { bold:true, center:true }); c.gap(16); c.text(items[i].title, 20, { center:true }); await append(await c.pdf()); }
+      await append(items[i].bytes);
+    }
+    const pages = doc.getPages(), k = 595.28 / 595;
+    spots.forEach((s, i) => { // clicking a line jumps to the exhibit
+      const ref = doc.context.register(doc.context.obj({ Type:'Annot', Subtype:'Link', Border:[0, 0, 0], Rect:[56 * k, 841.89 - (s.y + s.h) * k, 539 * k, 841.89 - s.y * k], Dest:[pages[first[i]].ref, 'Fit'] })); pages[tocAt + s.page].node.addAnnot(ref);
+    });
+    if ($('numbers').checked) await numberPages(doc, start);
+    doc.setTitle($('out').value || 'נספחים'); download(await doc.save(), fileName($('out').value) + '.pdf'); toast('הקובץ מוכן: ' + pages.length + ' עמודים');
+  });
+};
+window.addEventListener('beforeunload', e => { if (items.length) e.preventDefault(); });
+</script>
+</body>
+</html>

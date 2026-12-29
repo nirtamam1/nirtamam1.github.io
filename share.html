@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>קישור אישי</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<main>
+<h1>קישור אישי</h1>
+<p class="hint">מסמנים כלים, ומקבלים קישור שמציג רק אותם.</p>
+<form class="sheet" id="list"><p class="hint">טוען את רשימת הכלים...</p></form>
+<div class="sheet" id="ready" hidden><label>הקישור<input id="url" readonly dir="ltr"></label><button class="btn" type="button" id="copy">העתקת הקישור</button><a class="btn alt" id="wa" target="_blank" rel="noopener">שליחה בוואטסאפ</a><a class="btn alt" id="see" target="_blank" rel="noopener">ככה זה ייראה</a></div>
+<p class="hint">הקישור מסתיר את שאר הכלים, אבל לא נועל אותם. מי שמכיר את הכתובת של כלי אחר יכול לפתוח אותו.</p>
+</main>
+<script src="kit.js"></script>
+<script>
+'use strict';
+// The list is read from the home page, so a tool added there appears here by itself
+(async () => {
+  try {
+    const page = new DOMParser().parseFromString(await (await fetch('/index.html', { cache:'no-cache' })).text(), 'text/html');
+    const groups = [...page.querySelectorAll('.tools')].map(g => [el('h2', { textContent:g.previousElementSibling.textContent }), ...[...g.querySelectorAll('a')].map(a => { const id = a.getAttribute('href').replace(/^\/|\/$|\.html$/g, ''); return el('label', { className:'check' }, el('input', { type:'checkbox', value:id }), el('span', { textContent:a.querySelector('strong').textContent + (id === 'auto_sign' ? ' (דורש מפתח ניהול)' : '') })); })]);
+    $('list').replaceChildren(...groups.flat());
+  } catch { $('list').textContent = 'לא הצלחתי לטעון את הרשימה. רעננו את הדף.'; }
+})();
+$('list').onchange = () => {
+  const t = [...$('list').querySelectorAll('input:checked')].map(i => i.value), url = location.origin + '/?t=' + t.join(','); $('ready').hidden = !t.length;
+  $('url').value = $('see').href = url; $('wa').href = 'https://wa.me/?text=' + encodeURIComponent('היי, בניתי כמה כלים ואשמח לדעתך:\n' + url);
+};
+$('list').onsubmit = e => e.preventDefault();
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('url').value); toast('הקישור הועתק'); } catch { $('url').select(); } };
+</script>
+</body>
+</html>

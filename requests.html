@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>בקשת מסמכים</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<main>
+<h1>בקשת מסמכים</h1>
+<p class="hint">מה ביקשתם מכל לקוח, מה הגיע ומה חסר, עם הודעה מוכנה לוואטסאפ.</p>
+<div class="acts"><button class="link" type="button" id="add">בקשה חדשה</button></div>
+<form class="sheet" id="form" hidden novalidate>
+  <h2 id="formTitle"></h2>
+  <div class="grid"><label>שם הלקוח<input id="name" maxlength="80"></label><label>טלפון<input type="tel" id="phone"></label><label>בשביל מה<input id="topic" maxlength="80" placeholder="למשל: פתיחת תיק"></label><label>עד מתי (לא חובה)<input type="date" id="due"></label></div>
+  <label>רשימה מוכנה<select id="preset"></select></label>
+  <label>המסמכים, אחד בכל שורה<textarea id="items" maxlength="3000"></textarea></label>
+  <button class="btn">שמירה</button><button class="btn alt" type="button" id="cancel">ביטול</button><button class="link" type="button" id="savePreset">שמירת הרשימה לשימוש חוזר</button><p class="err" id="err" role="alert"></p>
+</form>
+<div id="list"></div><div id="backup"></div>
+</main>
+<script src="kit.js"></script>
+<script>
+'use strict';
+const KEY = 'docRequests', PKEY = 'docPresets', BUILT = { 'פרטים בסיסיים':['צילום תעודת זהות וספח','אישור ניהול חשבון'], 'עובד שכיר':['שלושה תלושי שכר אחרונים','טופס 106','דפי בנק לשלושה חודשים'], 'עצמאי':['אישור עוסק','דוח שנתי אחרון','אישור ניהול ספרים','דפי בנק לשלושה חודשים'] };
+let data = store.get(KEY, []), editing = null; const presets = () => ({ ...BUILT, ...store.get(PKEY, {}) }), save = () => { store.set(KEY, data); draw(); };
+function text(r){ const miss = r.items.filter(i => !i.ok), some = miss.length < r.items.length; return `היי ${r.name}, ${some ? 'תודה על מה ששלחת. עדיין חסרים' : 'כדי להתקדם' + (r.topic ? ' עם ' + r.topic : '') + ' צריך את'} המסמכים הבאים:\n${miss.map(i => '- ' + i.t).join('\n')}${r.due ? `\n\nאפשר לשלוח עד ${showDay(r.due)}?` : ''}\nתודה!`; }
+function draw(){
+  const left = r => r.items.filter(i => !i.ok).length, sorted = [...data].sort((a, b) => !left(a) - !left(b) || (a.due || '9') .localeCompare(b.due || '9'));
+  $('list').replaceChildren(...(sorted.length ? sorted.map(r => el('article', { className:'sheet' }, el('div', { className:'bar' }, el('h2', { textContent:r.name, style:'margin:0' }), el('strong', { textContent:left(r) ? `חסרים ${left(r)} מתוך ${r.items.length}` : 'הכול הגיע', style:'color:var(--' + (left(r) ? 'warm' : 'ok') + ')' })),
+    el('p', { className:'hint', textContent:[r.topic, r.due && 'עד ' + showDay(r.due) + (r.due < isoDay() && left(r) ? ' (עבר)' : ''), r.asked && 'נשלחה הודעה ב-' + showDay(r.asked)].filter(Boolean).join(' | ') }),
+    r.items.map(i => el('label', { className:'check', style:'margin-bottom:6px' }, el('input', { type:'checkbox', checked:i.ok, onchange(e){ i.ok = e.target.checked ? isoDay() : ''; save(); } }), el('span', { textContent:i.t + (i.ok ? ` (הגיע ${showDay(i.ok)})` : '') }))),
+    el('div', { className:'acts' }, left(r) > 0 && r.phone && el('a', { className:'link', textContent:r.asked ? 'תזכורת בוואטסאפ' : 'שליחה בוואטסאפ', href:waLink(r.phone, text(r)), target:'_blank', rel:'noopener', onclick(){ r.asked = isoDay(); setTimeout(save, 300); } }), left(r) > 0 && link('העתקת ההודעה', async () => { try { await navigator.clipboard.writeText(text(r)); toast('ההודעה הועתקה'); } catch { toast('ההעתקה נחסמה בדפדפן'); } }), link('עריכה', () => open(r)), link('מחיקה', () => { if (confirm(`למחוק את הבקשה של ${r.name}?`)) { data = data.filter(x => x !== r); save(); } })))) : [el('p', { className:'sheet', textContent:'עוד אין בקשות. לחצו "בקשה חדשה" כדי להתחיל.' })]));
+}
+function open(r){ editing = r; $('formTitle').textContent = r ? 'עריכת בקשה' : 'בקשה חדשה'; for (const k of ['name','phone','topic','due']) $(k).value = r ? r[k] || '' : ''; $('items').value = r ? r.items.map(i => i.t).join('\n') : ''; $('preset').replaceChildren(new Option('בחירת רשימה', ''), ...Object.keys(presets()).map(n => new Option(n, n))); $('err').textContent = ''; $('form').hidden = false; $('form').scrollIntoView({ block:'start' }); }
+$('add').onclick = () => open(null); $('cancel').onclick = () => { $('form').hidden = true; };
+const lines = () => [...new Set($('items').value.split('\n').map(x => x.trim()).filter(Boolean))];
+$('preset').onchange = () => { const p = presets()[$('preset').value]; if (p) $('items').value = [...new Set([...lines(), ...p])].join('\n'); };
+$('savePreset').onclick = () => { if (!lines().length) return toast('הרשימה ריקה'); const n = (prompt('שם לרשימה:') || '').trim(); if (n) { store.set(PKEY, { ...store.get(PKEY, {}), [n]:lines() }); $('preset').append(new Option(n, n)); toast('הרשימה נשמרה'); } };
+$('form').onsubmit = e => { e.preventDefault(); const name = $('name').value.trim(), phone = $('phone').value.trim(), it = lines(); if (!name) return void ($('err').textContent = 'חסר שם הלקוח'); if (phone && !/^\d{9,15}$/.test(intl(phone))) return void ($('err').textContent = 'הטלפון לא תקין'); if (!it.length) return void ($('err').textContent = 'צריך לפחות מסמך אחד');
+  const r = editing || { id:newId(), items:[] }, was = r.items; Object.assign(r, { name, phone, topic:$('topic').value.trim(), due:$('due').value, items:it.map(t => was.find(i => i.t === t) || { t, ok:'' }) }); if (!editing) data.push(r); $('form').hidden = true; save(); };
+draw(); $('backup').append(backupLinks(KEY, () => { data = store.get(KEY, []); draw(); }));
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>הצעת מחיר</title>
+<link rel="stylesheet" href="kit.css">
+<style>.line{display:grid;grid-template-columns:1fr 80px 110px;gap:0 10px;border-top:1px solid var(--line);padding-top:10px}.line .link{grid-column:1/-1;justify-self:start;padding-top:0}@media(max-width:460px){.line{grid-template-columns:1fr 1fr}.line label:first-child{grid-column:1/-1}}</style>
+</head>
+<body>
+<main>
+<h1>הצעת מחיר</h1>
+<p class="hint">ממלאים, שולחים ללקוח כ-PDF או לאישור בחתימה.</p>
+<form id="form" novalidate>
+<div class="sheet"><h2>הפרטים שלכם</h2><div class="grid"><label>שם העסק<input id="m_name" maxlength="80"></label><label>עוסק או ח.פ.<input id="m_id" maxlength="20" inputmode="numeric"></label><label>טלפון<input type="tel" id="m_phone"></label><label>מייל<input type="email" id="m_email"></label></div><p class="hint">נשמר בדפדפן לפעם הבאה.</p></div>
+<div class="sheet"><h2>הלקוח</h2><div class="grid"><label>שם הלקוח<input id="c_name" maxlength="80"></label><label>טלפון<input type="tel" id="c_phone"></label><label>נושא ההצעה<input id="c_topic" maxlength="100"></label><label>מספר ההצעה<input id="num" inputmode="numeric" maxlength="12"></label><label>תאריך<input type="date" id="date"></label><label>בתוקף עד<input type="date" id="until"></label></div></div>
+<div class="sheet"><h2>מה כלול</h2><div id="lines"></div><button class="btn alt" type="button" id="addLine">הוספת שורה</button>
+<div class="grid" style="margin-top:14px"><label>מע"מ<select id="vat"><option value="add">המחירים לפני מע"מ, להוסיף</option><option value="in">המחירים כוללים מע"מ</option><option value="none">בלי מע"מ (עוסק פטור)</option></select></label><label>שיעור המע"מ באחוזים<input type="number" id="rate" value="18" min="0" max="50" step="0.5"></label><label>הנחה בש"ח<input type="number" id="off" min="0" step="0.01" placeholder="0"></label></div>
+<label>הערות ותנאים<textarea id="notes" maxlength="2000" placeholder="למשל: תנאי תשלום, זמן אספקה, מה לא כלול"></textarea></label><table id="sum"></table></div>
+<div class="sheet"><button class="btn" id="pdf">הורדה כ-PDF</button><button class="btn alt" type="button" id="share">שיתוף הקובץ</button><button class="btn alt" type="button" id="sign">שליחה לאישור וחתימה</button><button class="link" type="button" id="fresh">הצעה חדשה</button><p class="err" id="err" role="alert"></p><p class="hint">הצעת מחיר אינה חשבונית מס או קבלה.</p></div>
+</form>
+</main>
+<script src="kit.js"></script>
+<script>
+'use strict';
+const ME = ['m_name','m_id','m_phone','m_email'], plus = n => { const d = new Date(); d.setDate(d.getDate() + n); return isoDay(d); }, r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+function addLine(){ const f = el('div', { className:'line' }, el('label', {}, 'תיאור', el('input', { name:'t', maxLength:300 })), el('label', {}, 'כמות', el('input', { name:'q', type:'number', min:0, step:'any', value:1 })), el('label', {}, 'מחיר ליחידה', el('input', { name:'p', type:'number', min:0, step:'0.01' })), link('הסרת השורה', () => { f.remove(); if (!$('lines').children.length) addLine(); total(); })); $('lines').append(f); }
+function total(){
+  const lines = [...$('lines').children].map(f => { const v = n => f.querySelector(`[name=${n}]`).value; return { t:v('t').trim(), q:+v('q') || 0, p:+v('p') || 0 }; }).filter(l => l.t || l.p).map(l => ({ ...l, s:r2(l.q * l.p) }));
+  const sub = r2(lines.reduce((a, l) => a + l.s, 0)), off = Math.min(Math.max(+$('off').value || 0, 0), sub), base = r2(sub - off), rate = Math.max(+$('rate').value || 0, 0) / 100, how = $('vat').value, vat = how === 'add' ? r2(base * rate) : how === 'in' ? r2(base - base / (1 + rate)) : 0, all = how === 'add' ? r2(base + vat) : base, pct = r2(rate * 100);
+  const rows = [...(off ? [['סכום', sub], ['הנחה', -off]] : []), ...(how === 'none' ? [] : how === 'add' ? [['לפני מע"מ', base], [`מע"מ ${pct}%`, vat]] : [['לפני מע"מ', r2(base - vat)], [`מע"מ ${pct}%`, vat]]), ['סך הכול לתשלום', all]];
+  $('sum').replaceChildren(...rows.map(([a, b], i) => el('tr', { style:i === rows.length - 1 ? 'font-weight:800;font-size:19px' : '' }, el('td', { textContent:a }), el('td', { className:'num', style:'text-align:left', textContent:money(b) })))); return { lines, rows, all };
+}
+const v = id => $(id).value.trim();
+function check(){ const d = total(); $('err').textContent = !v('m_name') ? 'חסר שם העסק' : !v('c_name') ? 'חסר שם הלקוח' : !d.lines.length ? 'צריך לפחות שורה אחת' : d.lines.some(l => !l.t) ? 'יש שורה בלי תיאור' : ''; if ($('err').textContent) return null; store.set('quoteMe', Object.fromEntries(ME.map(k => [k, v(k)]))); store.set('quoteNum', v('num')); return d; }
+async function make(d){
+  const p = new Paper(); p.text(v('m_name'), 20, { bold:true }); p.text([v('m_id') && 'עוסק/ח.פ. ' + v('m_id'), v('m_phone'), v('m_email')].filter(Boolean).join('  |  '), 10, { color:'#5a6478' }); p.gap(10); p.rule(); p.gap(10);
+  p.text('הצעת מחיר' + (v('num') ? ' מספר ' + v('num') : ''), 18, { bold:true }); if (v('c_topic')) p.text(v('c_topic'), 13); p.gap(6); p.text('לכבוד: ' + v('c_name'), 12); p.text('תאריך: ' + showDay(v('date')) + (v('until') ? '   בתוקף עד: ' + showDay(v('until')) : ''), 12); p.gap(14);
+  const cols = [.46, .12, .2, .22]; p.row(['תיאור', 'כמות', 'מחיר', 'סכום'], cols, { bold:true, fill:'#e9edf3' }); d.lines.forEach(l => p.row([l.t, l.q.toLocaleString('he-IL'), money(l.p), money(l.s)], cols)); p.gap(8);
+  d.rows.forEach(([a, b], i) => p.row([a, money(b)], [.7, .3], { bold:i === d.rows.length - 1, size:i === d.rows.length - 1 ? 14 : 11 })); if (v('notes')) { p.gap(16); p.text('הערות ותנאים', 12, { bold:true }); p.text(v('notes'), 11); }
+  return p.pdf();
+}
+const name = () => fileName('הצעת מחיר ' + v('num') + ' ' + v('c_name')) + '.pdf';
+$('form').oninput = total; $('addLine').onclick = addLine;
+$('form').onsubmit = e => { e.preventDefault(); const d = check(); if (d) busy($('pdf'), 'מכין...', async () => download(await make(d), name())); };
+$('share').onclick = e => { const d = check(); if (d) busy(e.target, 'מכין...', async () => shareFile(await make(d), name())); };
+$('sign').onclick = () => { const d = check(); if (d) toSign({ title:'הצעת מחיר ' + v('num'), name:v('c_name'), phone:v('c_phone'), body:[`מאת: ${v('m_name')}${v('m_id') ? ', עוסק/ח.פ. ' + v('m_id') : ''}`, `לכבוד: ${v('c_name')}`, `תאריך: ${showDay(v('date'))}`, v('until') && `בתוקף עד: ${showDay(v('until'))}`, v('c_topic') && `נושא: ${v('c_topic')}`, '', 'פירוט:', ...d.lines.map(l => `- ${l.t}: ${l.q.toLocaleString('he-IL')} x ${money(l.p)} = ${money(l.s)}`), '', ...d.rows.map(([a, b]) => `${a}: ${money(b)}`), v('notes') && '\nהערות ותנאים:\n' + v('notes'), '\nבחתימה כאן הלקוח מאשר את הצעת המחיר ואת תנאיה.'].filter(x => x !== false && x !== '' || x === '').join('\n') }); };
+function fresh(){ for (const k of ['c_name','c_phone','c_topic','notes','off']) $(k).value = ''; const n = +store.get('quoteNum', 0); $('num').value = Number.isFinite(n) ? n + 1 : 1; $('date').value = plus(0); $('until').value = plus(30); $('lines').replaceChildren(); addLine(); $('err').textContent = ''; total(); }
+$('fresh').onclick = () => { if (confirm('לנקות ולהתחיל הצעה חדשה?')) fresh(); };
+for (const [k, x] of Object.entries(store.get('quoteMe', {}))) if (ME.includes(k)) $(k).value = x; fresh();
+</script>
+</body>
+</html>

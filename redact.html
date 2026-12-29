@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>השחרה והוספת טקסט</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+.stick{position:sticky;top:0;z-index:5;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:12px 14px 4px;margin:14px 0}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.modes button{min-height:46px;font:inherit;font-weight:700;border:1px solid var(--pen);border-radius:6px;background:#fff;color:var(--pen);cursor:pointer}
+.modes button[aria-pressed=true]{background:var(--pen);color:#fff}
+.page{cursor:crosshair}
+.two{display:grid;grid-template-columns:1fr 110px;gap:0 12px}
+</style>
+</head>
+<body>
+<main>
+<h1>השחרה והוספת טקסט</h1>
+<p class="hint">מסתירים פרטים או ממלאים שם, ת"ז ותאריך על גבי PDF. הקובץ לא עוזב את המחשב שלכם.</p>
+<div class="drop" id="drop"><label style="margin:0">בחירת קובץ<small>PDF, JPG או PNG</small><input type="file" id="file" accept="application/pdf,image/*"></label></div>
+<div id="work" hidden>
+  <div class="stick"><div class="modes"><button type="button" id="mBlack" aria-pressed="true">השחרה</button><button type="button" id="mText" aria-pressed="false">הוספת טקסט</button></div>
+    <p class="hint" id="blackHelp">גררו עם העכבר מלבן על מה שרוצים להסתיר. בטלפון: לחצו על המקום, ואז גררו והגדילו מהעיגול.</p>
+    <div id="textTools" hidden><div class="two"><label>הטקסט<input id="text" maxlength="120" placeholder="כתבו ואז לחצו על המקום במסמך"></label><label>גודל<select id="size"><option>9</option><option>11</option><option selected>13</option><option>16</option><option>20</option><option>28</option></select></label></div>
+    <div class="acts" id="quick"></div></div>
+  </div>
+  <div class="pages" id="pages"></div>
+  <form class="sheet" id="opts"><p class="hint" id="note"></p><label>שם הקובץ<input id="out" maxlength="80"></label><button class="btn" id="save">שמירת הקובץ</button></form>
+</div>
+</main>
+<script src="kit.js"></script>
+<script>
+'use strict';
+let bytes = null, views = [], marks = [], mode = 'black'; // marks: { p, type, x, y, w, h } as parts of the page, text also has text and size
+async function open(files){
+  try {
+    if (marks.length && !confirm('לפתוח קובץ אחר? הסימונים הנוכחיים יימחקו.')) return;
+    const b = await asPdf(files[0]), pdf = await viewPdf(b); bytes = b; marks = []; views = []; $('pages').replaceChildren(); $('out').value = files[0].name.replace(/\.[^.]+$/, '') + ' מעודכן';
+    for (let i = 1; i <= pdf.numPages; i++) { const div = pageView(await pdf.getPage(i)); views.push(div.info); wire(div.info, i - 1); $('pages').append(div); }
+    $('work').hidden = false; note();
+  } catch (e) { toast(e.shown ? e.message : 'לא הצלחתי לפתוח את הקובץ'); }
+}
+dropZone($('drop'), $('file'), open);
+function setMode(m){ mode = m; $('mBlack').setAttribute('aria-pressed', m === 'black'); $('mText').setAttribute('aria-pressed', m === 'text'); $('blackHelp').hidden = m !== 'black'; $('textTools').hidden = m !== 'text'; if (m === 'text') $('text').focus({ preventScroll:true }); }
+$('mBlack').onclick = () => setMode('black'); $('mText').onclick = () => setMode('text');
+const saved = () => store.get('fillFields', []);
+function quick(){
+  const put = t => { $('text').value = t; toast('עכשיו לחצו על המקום במסמך'); };
+  $('quick').replaceChildren(link('התאריך היום', () => put(showDay(isoDay()))), link('✓', () => put('✓')), ...saved().map((t, i) => el('span', {}, link(t, () => put(t)), link('×', () => { store.set('fillFields', saved().filter((_, j) => j !== i)); quick(); }, { ariaLabel:'הסרת ' + t, style:'padding:8px 0;text-decoration:none' }))),
+    link('שמירת הטקסט לשימוש חוזר', () => { const t = $('text').value.trim(); if (!t) return toast('קודם כתבו טקסט'); if (!saved().includes(t)) store.set('fillFields', [...saved(), t].slice(-12)); quick(); }));
+}
+quick();
+function note(){ $('note').textContent = marks.some(m => m.type === 'black') ? 'בגלל ההשחרה, כל העמודים יישמרו כתמונות. כך המידע שמתחת נמחק באמת, ואי אפשר להעתיק או לחפש טקסט בקובץ.' : 'שימו לב: טקסט שנוסף הופך לחלק מהמסמך.'; }
+function addMark(m){
+  const v = views[m.p], clamp = () => { m.w = Math.min(Math.max(m.w, .008), 1); m.h = Math.min(Math.max(m.h, .005), 1); m.x = Math.min(Math.max(m.x, 0), 1 - m.w); m.y = Math.min(Math.max(m.y, 0), 1 - m.h); for (const [k, x] of [['left',m.x],['top',m.y],['width',m.w],['height',m.h]]) node.style[k] = x * 100 + '%'; };
+  const grip = m.type === 'black' && el('div', { className:'grip' });
+  const node = el('div', { className:'box ' + m.type }, m.type === 'text' && el('img', { src:m.img, alt:m.text }), el('button', { type:'button', textContent:'×', ariaLabel:'הסרה', onclick(e){ e.stopPropagation(); marks = marks.filter(x => x !== m); node.remove(); note(); } }), grip);
+  node.onpointerdown = e => {
+    e.stopPropagation(); if (e.target.tagName === 'BUTTON') return; e.preventDefault(); const r = v.div.getBoundingClientRect(), from = { ...m }, size = e.target === grip; try { node.setPointerCapture(e.pointerId); } catch {}
+    node.onpointermove = q => { const dx = (q.clientX - e.clientX) / r.width, dy = (q.clientY - e.clientY) / r.height; if (size) { m.w = Math.min(from.w + dx, 1 - m.x); m.h = Math.min(from.h + dy, 1 - m.y); } else { m.x = from.x + dx; m.y = from.y + dy; } clamp(); };
+    node.onpointerup = node.onpointercancel = () => { node.onpointermove = null; };
+  };
+  node.onclick = e => e.stopPropagation();
+  marks.push(m); v.div.append(node); clamp(); note(); m.node = node; return { m, clamp };
+}
+function wire(v, p){
+  const at = e => { const r = v.div.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; }; let dragged = false;
+  v.div.onpointerdown = e => {
+    dragged = false; if (mode !== 'black' || e.pointerType === 'touch' || e.button) return; e.preventDefault();
+    const [x0, y0] = at(e); let cur = null; v.div.setPointerCapture(e.pointerId);
+    v.div.onpointermove = q => { const [x, y] = at(q); if (!cur && Math.hypot((x - x0) * v.vp.width, (y - y0) * v.vp.height) < 4) return; if (!cur) { cur = addMark({ p, type:'black', x:x0, y:y0, w:.01, h:.01 }); dragged = true; } const X = Math.min(Math.max(x, 0), 1), Y = Math.min(Math.max(y, 0), 1); Object.assign(cur.m, { x:Math.min(x0, X), y:Math.min(y0, Y), w:Math.abs(X - x0), h:Math.abs(Y - y0) }); cur.clamp(); };
+    v.div.onpointerup = v.div.onpointercancel = () => { v.div.onpointermove = null; };
+  };
+  v.div.onclick = e => {
+    if (dragged) { dragged = false; return; } const [x, y] = at(e);
+    if (mode === 'black') return void addMark({ p, type:'black', x:x - .1, y:y - .011, w:.2, h:.022 });
+    const text = $('text').value.trim(); if (!text) return toast('קודם כתבו את הטקסט למעלה');
+    const size = +$('size').value, t = textCanvas(text, size), w = t.w / v.vp.width, h = t.h / v.vp.height; addMark({ p, type:'text', text, size, canvas:t.c, img:t.c.toDataURL(), x:x - w / 2, y:y - h / 2, w, h });
+  };
+}
+$('opts').onsubmit = e => {
+  e.preventDefault(); if (!marks.length) return toast('עוד לא סומן כלום במסמך');
+  busy($('save'), 'שומר...', async () => {
+    let out;
+    if (marks.some(m => m.type === 'black')) { // every page becomes a picture, so nothing hidden survives
+      await lib('pdflib'); const doc = await PDFLib.PDFDocument.create();
+      for (let p = 0; p < views.length; p++) {
+        const v = views[p], vp = v.page.getViewport({ scale:Math.min(200 / 72, 2600 / Math.max(v.vp.width, v.vp.height)) }), c = el('canvas', { width:Math.ceil(vp.width), height:Math.ceil(vp.height) }), x = c.getContext('2d');
+        x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await v.page.render({ canvasContext:x, viewport:vp }).promise;
+        for (const m of marks.filter(m => m.p === p)) if (m.type === 'black') { x.fillStyle = '#000'; x.fillRect(Math.floor(m.x * c.width), Math.floor(m.y * c.height), Math.ceil(m.w * c.width) + 1, Math.ceil(m.h * c.height) + 1); } else x.drawImage(m.canvas, m.x * c.width, m.y * c.height, m.w * c.width, m.h * c.height);
+        const img = await doc.embedJpg(await canvasBytes(c)); doc.addPage([v.vp.width, v.vp.height]).drawImage(img, { x:0, y:0, width:v.vp.width, height:v.vp.height }); c.width = c.height = 0;
+      }
+      out = await doc.save();
+    } else {
+      const doc = await editPdf(bytes), pages = doc.getPages();
+      for (const m of marks) { const s = seen(pages[m.p]); putImage(pages[m.p], await doc.embedPng(await canvasBytes(m.canvas, 'image/png')), m.x * s.w, m.y * s.h, m.w * s.w, m.h * s.h); }
+      out = await doc.save();
+    }
+    download(out, fileName($('out').value) + '.pdf'); toast('נשמר. פתחו את הקובץ ובדקו אותו לפני השליחה.');
+  });
+};
+window.addEventListener('beforeunload', e => { if (marks.length) e.preventDefault(); });
+</script>
+</body>
+</html>

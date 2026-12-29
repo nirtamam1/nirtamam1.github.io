@@ -3,35 +3,62 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
 <title>Choose the tool:</title>
+<link rel="stylesheet" href="kit.css">
 <style>
-  body { margin: 0; background: #e9edf3; color: #16213a; font: 18px/1.6 system-ui, Arial, sans-serif; }
-  main { max-width: 680px; margin: 0 auto; padding: 40px 16px; }
-  a { display: block; margin: 14px 0; padding: 18px 20px; background: #fff; border: 1px solid #cdd4e0;
-      border-radius: 6px; color: inherit; text-decoration: none; }
-  a:hover, a:focus-visible { border-color: #1c3fa8; }
-  strong { display: block; font-size: 20px; color: #1c3fa8; }
+main{padding-top:36px}
+h2{margin:28px 0 10px;color:var(--muted);font-size:17px}
+.tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.tools a{display:block;padding:14px 16px;background:var(--paper);border:1px solid var(--line);border-radius:6px;color:inherit;text-decoration:none;font-size:16px;line-height:1.4}
+.tools a:hover{border-color:var(--pen)}
+.tools strong{display:block;font-size:19px;color:var(--pen)}
 </style>
 </head>
 <body>
 <main>
-  <h1>Choose the tool:</h1>
+  <h1 dir="ltr" style="text-align:right">Choose the tool:</h1>
 
-  <a href="/auto_sign/">
-    <strong>חתימה דיגיטלית</strong>
-    שליחת מסמכים לחתימה בוואטסאפ
-  </a>
+  <h2>מסמכים</h2>
+  <div class="tools">
+    <a href="/auto_sign/"><strong>חתימה דיגיטלית</strong>שליחת מסמכים לחתימה בוואטסאפ</a>
+    <a href="/documents.html"><strong>מחולל מסמכים</strong>נוסח קבוע, ממלאים רק פרטים</a>
+    <a href="/exhibits.html"><strong>בונה נספחים</strong>קובץ אחד עם תוכן עניינים ומספור</a>
+    <a href="/pdf.html"><strong>עריכת PDF</strong>איחוד, פיצול, סיבוב וחותמת</a>
+    <a href="/redact.html"><strong>השחרה והוספת טקסט</strong>הסתרת פרטים או מילוי שם ות"ז</a>
+    <a href="/scan.html"><strong>סריקה מהטלפון</strong>מצילום לדף PDF נקי</a>
+  </div>
 
-  <a href="/clients.html">
-    <strong>מעקב לקוחות</strong>
-    למי לפנות היום ולמה
-  </a>
+  <h2>לקוחות</h2>
+  <div class="tools">
+    <a href="/clients.html"><strong>מעקב לקוחות</strong>למי לפנות היום ולמה</a>
+    <a href="/requests.html"><strong>בקשת מסמכים</strong>מה הגיע ומה עדיין חסר</a>
+    <a href="/quote.html"><strong>הצעת מחיר</strong>PDF מסודר או אישור בחתימה</a>
+    <a href="/meeting.html"><strong>תיאום פגישה</strong>הלקוח בוחר מועד מתוך רשימה</a>
+    <a href="/check.html"><strong>דף בדיקה ללקוחות</strong>קישור אישי שמביא פניות בוואטסאפ</a>
+  </div>
 
-  <a href="/check.html">
-    <strong>דף בדיקה ללקוחות</strong>
-    קישור אישי שמביא פניות בוואטסאפ
-  </a>
-  
+  <h2>זמן</h2>
+  <div class="tools">
+    <a href="/clock.html"><strong>שעון עבודה</strong>שעות לפי לקוח ודוח לחיוב</a>
+    <a href="/deadlines.html"><strong>מחשבון מועדים</strong>ימים, שבתות וחגים</a>
+  </div>
+
+  <!-- To add a tool, copy one of the <a>...</a> lines and change the link and the text -->
 </main>
+<script>
+// A link such as /?t=exhibits,redact shows only those tools, also when coming back from a tool in the same tab.
+// This only tidies the page. It is not a lock: every tool still opens by its own address.
+(() => {
+  let t = new URLSearchParams(location.search).get('t');
+  try { if (t) sessionStorage.setItem('onlyTools', t); else t = sessionStorage.getItem('onlyTools'); } catch {}
+  if (!t || t === 'all') return;
+  const want = t.split(','), links = [...document.querySelectorAll('.tools a')], id = a => a.getAttribute('href').replace(/^\/|\/$|\.html$/g, '');
+  if (!links.some(a => want.includes(id(a)))) return;
+  links.forEach(a => { a.hidden = !want.includes(id(a)); });
+  document.querySelectorAll('.tools').forEach(g => { g.hidden = g.previousElementSibling.hidden = ![...g.children].some(a => !a.hidden); });
+})();
+</script>
 </body>
 </html>
