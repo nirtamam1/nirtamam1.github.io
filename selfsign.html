@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>לחתום על PDF</title>
+<link rel="stylesheet" href="kit.css">
+<style>.pad{position:relative;height:190px;margin:4px 0 14px;border:1px solid #939db0;border-radius:5px;background:#fff}.pad canvas{width:100%;height:100%;display:block;cursor:crosshair}.pad::after{content:"";position:absolute;inset:auto 22px 42px;border-top:1px dashed #a9b2c3;pointer-events:none}</style>
+<style>.stick{position:sticky;top:0;z-index:5;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:14px 0}.stick select,.stick input{margin:0!important}.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.page{cursor:crosshair}#mine{height:56px;max-width:180px;object-fit:contain}</style>
+</head>
+<body>
+<main>
+<h1>לחתום על PDF</h1>
+<p class="hint">קיבלתם מסמך לחתימה? חותמים עליו כאן ושולחים בחזרה. הקובץ לא עוזב את המכשיר שלכם.</p>
+<div class="sheet" id="padBox"><div class="bar"><h2 style="margin:0">1. החתימה שלכם</h2><button class="link" type="button" id="clear">ניקוי</button></div><div class="pad"><canvas id="pad" aria-label="מקום לחתימה עם האצבע או העכבר"></canvas></div><label class="check"><input type="checkbox" id="keep"><span>לשמור את החתימה במכשיר הזה לפעם הבאה. לא במחשב משותף.</span></label><button class="btn" type="button" id="use">זו החתימה שלי</button></div>
+<div class="sheet" id="mineBox" hidden><div class="bar"><img id="mine" alt="החתימה שלכם"><button class="link" type="button" id="again">חתימה אחרת</button></div></div>
+<div class="drop" id="drop"><label style="margin:0">2. המסמך<small>PDF, JPG או PNG</small><input type="file" id="file" accept="application/pdf,image/*"></label></div>
+<div id="work" hidden><div class="stick"><p style="margin:0 0 8px"><strong>3. לחצו על המקום במסמך</strong></p><div class="row2"><select id="what" aria-label="מה להוסיף"><option value="sig">חתימה</option><option value="date">תאריך היום</option><option value="text">טקסט: שם, ת"ז</option></select><input id="text" placeholder="הטקסט" maxlength="100" aria-label="הטקסט" hidden></div></div>
+<div class="pages" id="pages"></div>
+<form class="sheet" id="opts"><label>שם הקובץ<input id="out" maxlength="80"></label><button class="btn" id="save">הורדת המסמך החתום</button><button class="btn alt" type="button" id="share">שליחה בוואטסאפ או במייל</button><p class="hint" style="margin-top:10px">זו חתימה גרפית, כמו חתימה סרוקה, ולא חתימה אלקטרונית מאושרת. בדקו שמי שביקש את המסמך מקבל אותה.</p></form></div>
+</main>
+<script src="kit.js"></script><script src="pad.js"></script>
+<script>
+'use strict';
+let mine = null, bytes = null, marks = []; const pad = new Pad($('pad')); pad.draw();
+async function setMine(c){ mine = c; $('mine').src = c.toDataURL('image/png'); $('padBox').hidden = true; $('mineBox').hidden = false; }
+$('clear').onclick = () => pad.clear(); $('use').onclick = () => { if (pad.empty) return toast('חתמו בתוך המסגרת'); const c = pad.image(); store.set('mySignature', $('keep').checked ? c.toDataURL('image/png') : null); setMine(c); };
+$('again').onclick = () => { store.set('mySignature', null); mine = null; $('mineBox').hidden = true; $('padBox').hidden = false; pad.clear(); };
+{ const s = store.get('mySignature', ''); if (typeof s === 'string' && s.startsWith('data:image/png;base64,')) { const i = new Image(); i.onload = () => { const c = el('canvas', { width:i.width, height:i.height }); c.getContext('2d').drawImage(i, 0, 0); setMine(c); }; i.src = s; } }
+$('what').onchange = () => { $('text').hidden = $('what').value !== 'text'; if (!$('text').hidden) $('text').focus({ preventScroll:true }); };
+dropZone($('drop'), $('file'), async files => { try { if (marks.length && !confirm('לפתוח קובץ אחר? מה שהוספתם יימחק.')) return; const b = await asPdf(files[0]), pdf = await viewPdf(b); await editPdf(b); bytes = b; marks = []; $('pages').replaceChildren(); $('out').value = files[0].name.replace(/\.[^.]+$/, '') + ' חתום'; for (let i = 1; i <= pdf.numPages; i++) { const div = pageView(await pdf.getPage(i)); div.onclick = e => add(div.info, i - 1, e); $('pages').append(div); } $('work').hidden = false; } catch (e) { console.error(e); toast(e.shown ? e.message : 'לא הצלחתי לפתוח את הקובץ'); } });
+function add(v, p, e){
+  const how = $('what').value; let c, w, h; if (how === 'sig') { if (!mine) return toast('קודם חתמו למעלה ולחצו "זו החתימה שלי"'); c = mine; w = Math.min(150, v.vp.width * .4); h = w * c.height / c.width; if (h > 70) { w *= 70 / h; h = 70; } } else { const t = how === 'date' ? showDay(isoDay()) : $('text').value.trim(); if (!t) return toast('קודם כתבו את הטקסט למעלה'); const k = textCanvas(t, 12); c = k.c; w = k.w; h = k.h; }
+  const r = v.div.getBoundingClientRect(), ratio = h / w * v.vp.width / v.vp.height, m = { p, c, w:w / v.vp.width, h:h / v.vp.height }; m.x = (e.clientX - r.left) / r.width - m.w / 2; m.y = (e.clientY - r.top) / r.height - m.h / 2;
+  const fit = () => { m.w = Math.min(Math.max(m.w, .03), 1, 1 / ratio); m.h = m.w * ratio; m.x = Math.min(Math.max(m.x, 0), 1 - m.w); m.y = Math.min(Math.max(m.y, 0), 1 - m.h); for (const [k, x] of [['left',m.x],['top',m.y],['width',m.w],['height',m.h]]) node.style[k] = x * 100 + '%'; }, grip = el('div', { className:'grip' });
+  const node = el('div', { className:'box' }, el('img', { src:c.toDataURL(), alt:'' }), el('button', { type:'button', textContent:'×', ariaLabel:'הסרה', onclick(){ marks = marks.filter(x => x !== m); node.remove(); } }), grip); node.onclick = q => q.stopPropagation();
+  node.onpointerdown = q => { if (q.target.tagName === 'BUTTON') return; q.preventDefault(); const b = v.div.getBoundingClientRect(), f = { ...m }, size = q.target === grip; try { node.setPointerCapture(q.pointerId); } catch {} node.onpointermove = n => { const dx = (n.clientX - q.clientX) / b.width, dy = (n.clientY - q.clientY) / b.height; if (size) m.w = Math.min(f.w + dx, 1 - m.x); else { m.x = f.x + dx; m.y = f.y + dy; } fit(); }; node.onpointerup = node.onpointercancel = () => { node.onpointermove = null; }; };
+  marks.push(m); v.div.append(node); fit();
+}
+async function make(){ const doc = await editPdf(bytes), pages = doc.getPages(), done = new Map(); for (const m of marks) { if (!done.has(m.c)) done.set(m.c, await doc.embedPng(await canvasBytes(m.c, 'image/png'))); const s = seen(pages[m.p]); putImage(pages[m.p], done.get(m.c), m.x * s.w, m.y * s.h, m.w * s.w, m.h * s.h); } return doc.save(); }
+const some = () => marks.length || toast('עוד לא הוספתם חתימה למסמך'), name = () => fileName($('out').value) + '.pdf';
+$('opts').onsubmit = e => { e.preventDefault(); if (some()) busy($('save'), 'מכין...', async () => { download(await make(), name()); toast('המסמך ירד. פתחו ובדקו אותו.'); }); }; $('share').onclick = e => some() && busy(e.target, 'מכין...', async () => shareFile(await make(), name()));
+window.addEventListener('beforeunload', e => { if (marks.length) e.preventDefault(); });
+</script>
+</body>
+</html>

@@ -321,8 +321,7 @@ function openCard(id){
 }
 
 /* ---------- Meeting summary ---------- */
-const SIGN_TOOL = '/auto_sign/', canSign = !!store.get('signKey'); // signing belongs to the site owner
-$('sumSign').hidden = !canSign;
+const SIGN_TOOL = store.get('signKey') ? '/auto_sign/' : '/quicksign.html'; // the full tool belongs to the site owner
 const PARTS = [['asked','מה הלקוח ביקש'],['offered','מה הוצע'],['decided','מה הוחלט'],['declined','מה הלקוח בחר לא לקדם כרגע'],['todo','המשך טיפול']];
 let meetingFor = null;
 function openSummary(c){
@@ -345,12 +344,12 @@ function toSign(c, m){
 function meetingBox(c, m, after){
   return el('details', { className:'item' }, el('summary', { style:'cursor:pointer;padding-bottom:6px' }, el('strong', { textContent:`${showDay(m.d)}, ${m.how}` }), m.topics ? ': ' + m.topics : ''),
     el('p', { textContent:summaryText(c, m), style:'white-space:pre-wrap;overflow-wrap:anywhere' }),
-    el('div', { className:'acts' }, ...(canSign ? [link('שליחה לחתימה', () => toSign(c, m))] : []),
+    el('div', { className:'acts' }, link('שליחה לחתימה', () => toSign(c, m)),
       link('העתקה', async () => { try { await navigator.clipboard.writeText(summaryText(c, m)); toast('הסיכום הועתק'); } catch { toast('ההעתקה נחסמה בדפדפן'); } }),
       link('מחיקה', async () => { if (confirm('למחוק את הסיכום?') && await change(c, x => { x.meetings = x.meetings.filter(y => y.id !== m.id); }, 'נמחק סיכום פגישה מ-' + showDay(m.d))) after(); })));
 }
 $('sumForm').onsubmit = async e => {
-  e.preventDefault(); const sign = canSign && (!e.submitter || e.submitter.value === 'sign'), v = k => $('s_' + k).value.trim(), c = meetingFor;
+  e.preventDefault(); const sign = !e.submitter || e.submitter.value === 'sign', v = k => $('s_' + k).value.trim(), c = meetingFor;
   const m = { id:newId(), d:v('d'), how:v('how'), topics:v('topics') }; for (const [k] of PARTS) m[k] = v(k);
   if (!m.d) return void ($('sumErr').textContent = 'חסר תאריך');
   if (!PARTS.some(([k]) => m[k])) { $('sumErr').textContent = 'צריך למלא לפחות חלק אחד בסיכום'; return $('s_asked').focus(); }

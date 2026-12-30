@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>חתימה פשוטה</title>
+<link rel="stylesheet" href="kit.css">
+<style>.pad{position:relative;height:190px;margin:4px 0 14px;border:1px solid #939db0;border-radius:5px;background:#fff}.pad canvas{width:100%;height:100%;display:block;cursor:crosshair}.pad::after{content:"";position:absolute;inset:auto 22px 42px;border-top:1px dashed #a9b2c3;pointer-events:none}</style>
+<style>.doc{white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext}</style>
+</head>
+<body>
+<script>if (location.hash.length > 1) document.body.dataset.guest = '1';</script>
+<main>
+<section id="make" hidden>
+  <h1>חתימה פשוטה</h1><p class="hint">כותבים, שולחים קישור, והצד השני חותם בטלפון ומחזיר לכם PDF. בלי הרשמה ובלי שרת.</p>
+  <form class="sheet" id="form" novalidate><label>כותרת<input id="title" maxlength="100"></label><label>תוכן המסמך<textarea id="body" maxlength="6000" style="min-height:220px"></textarea></label>
+  <div class="grid"><label>השם שלכם<input id="from" maxlength="80"></label><label>הטלפון שלכם<small>לשם יוחזר המסמך</small><input type="tel" id="fromTel"></label><label>שם החותם<input id="to" maxlength="80"></label><label>טלפון החותם<input type="tel" id="toTel"></label></div>
+  <label class="check"><input type="checkbox" id="needId"><span>לבקש מספר תעודת זהות</span></label><button class="btn" id="go">יצירת קישור לחתימה</button><p class="err" id="err" role="alert"></p></form>
+  <div class="sheet" id="ready" hidden><h2>הקישור מוכן</h2><p>קוד המסמך: <bdi id="code" style="font-family:monospace"></bdi></p><p class="err" id="long" hidden>המסמך ארוך ולכן גם הקישור ארוך. שלחו קודם לעצמכם ובדקו שהוא נפתח.</p><a class="btn" id="wa" target="_blank" rel="noopener">שליחה בוואטסאפ</a><button class="btn alt" type="button" id="copy">העתקת הקישור</button><a class="btn alt" id="see" target="_blank" rel="noopener">ככה החותם רואה את זה</a></div>
+  <div class="sheet"><h2>כדאי לדעת</h2><ul style="margin:0;padding:0 20px 0 0"><li>המסמך נמצא בתוך הקישור. מי שמחזיק בקישור יכול לקרוא אותו.</li><li>החותם צריך ללחוץ ולשלוח לכם את הקובץ. הוא לא חוזר לבד.</li><li>כשהקובץ חוזר, קראו אותו וודאו שהטקסט לא השתנה. שמרו גם את השיחה בוואטסאפ.</li><li>מתאים לאישורים והסכמות פשוטים. למסמך עם הרבה כסף או סיכון, היעזרו בעורך דין.</li></ul></div>
+  <div id="hist"></div>
+</section>
+<section id="sign" hidden><p class="hint" id="who"></p><article class="sheet"><h1 id="dTitle" dir="auto"></h1><div class="doc" id="dBody"></div></article>
+  <form class="sheet" id="signForm" novalidate><h2>חתימה</h2><label>שם מלא<input id="name" maxlength="80" autocomplete="name"></label><label id="idRow" hidden>תעודת זהות<input type="tel" id="idn" maxlength="9" inputmode="numeric"></label><div class="bar"><strong>חתמו כאן עם האצבע</strong><button class="link" type="button" id="clear">ניקוי</button></div><div class="pad"><canvas id="pad" aria-label="מקום לחתימה"></canvas></div><label class="check"><input type="checkbox" id="agree"><span>קראתי את המסמך ואני מסכים/ה לתוכנו.</span></label><button class="btn" id="signBtn">חתימה על המסמך</button><p class="err" id="sErr" role="alert"></p></form></section>
+<section id="done" hidden><div class="sheet"><h1 style="color:var(--ok)">חתמתם. נשאר צעד אחד</h1><p>צריך לשלוח את הקובץ החתום אל <strong id="back"></strong>. הוא לא נשלח לבד.</p><button class="btn" type="button" id="send">שליחת המסמך החתום</button><p class="hint" id="sendHint" style="margin-top:8px"></p><button class="btn alt" type="button" id="dl">שמירת עותק אצלי</button><a class="btn alt" id="chat" target="_blank" rel="noopener">פתיחת הצ'אט בוואטסאפ</a></div></section>
+<section id="broken" hidden><div class="sheet"><h1>הקישור לא נפתח</h1><p>ייתכן שהוא נחתך בדרך, או שהדפדפן ישן. בקשו מהשולח לשלוח אותו שוב, או פתחו בדפדפן אחר.</p></div></section>
+</main>
+<script src="kit.js"></script><script src="pad.js"></script>
+<script>
+'use strict';
+const KEY = 'quickSigns', show = id => ['make','sign','done','broken'].forEach(s => { $(s).hidden = s !== id; }), enc = new TextEncoder();
+// The document travels inside the link, after the #. First letter: z compressed, r raw. The closing x shows that nothing was cut off.
+const pipe = async (b, s) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s)).arrayBuffer()), b64 = u => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), un64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function pack(j){ const raw = enc.encode(j); try { return 'z' + b64(await pipe(raw, new CompressionStream('deflate-raw'))) + 'x'; } catch { return 'r' + b64(raw) + 'x'; } }
+async function unpack(s){ if (!/^[zr].+x$/.test(s)) throw Error('cut'); let u = un64(s.slice(1, -1)); if (s[0] === 'z') u = await pipe(u, new DecompressionStream('deflate-raw')); return new TextDecoder().decode(u); }
+async function code(j){ const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(j))); return [...h.slice(0, 6)].map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase().match(/.{4}/g).join('-'); }
+const v = id => $(id).value.trim();
+function hist(){ const l = store.get(KEY, []); $('hist').replaceChildren(l.length ? el('div', { className:'sheet' }, el('h2', { textContent:'מה ששלחתם מהדפדפן הזה' }), l.map(h => el('div', { className:'row' }, el('strong', { textContent:h.t }), el('div', { className:'hint', textContent:`${h.n}, ${h.d}, קוד ${h.c}` }), el('details', {}, el('summary', { textContent:'הנוסח המקורי, להשוואה', style:'cursor:pointer' }), el('div', { className:'doc', textContent:h.b })))), link('מחיקת הרשימה', () => { if (confirm('למחוק את הרשימה?')) { store.set(KEY, null); hist(); } })) : ''); }
+$('form').oninput = () => { $('ready').hidden = true; };
+$('form').onsubmit = e => {
+  e.preventDefault(); const er = [['title','חסרה כותרת'],['body','חסר תוכן'],['from','חסר השם שלכם'],['to','חסר שם החותם']].find(([k]) => !v(k)), ft = intl(v('fromTel')), tt = intl(v('toTel')), ok = t => /^\d{9,15}$/.test(t); $('err').textContent = er ? er[1] : !ok(ft) ? 'הטלפון שלכם לא תקין' : v('toTel') && !ok(tt) ? 'טלפון החותם לא תקין' : ''; if ($('err').textContent) return;
+  busy($('go'), 'יוצר...', async () => { const j = JSON.stringify({ t:v('title'), b:v('body'), f:v('from'), p:ft, n:v('to'), i:$('needId').checked ? 1 : 0, c:Date.now() }), url = location.href.split('#')[0] + '#' + await pack(j), c = await code(j), msg = `שלום ${v('to')}, מצורף מסמך לחתימה מאת ${v('from')}: ${v('title')}.\nאפשר לקרוא ולחתום ישירות מהטלפון:\n${url}`;
+    $('code').textContent = c; $('long').hidden = url.length < 4000; $('wa').href = `https://wa.me/${v('toTel') ? tt : ''}?text=${encodeURIComponent(msg)}`; $('see').href = url; $('copy').onclick = async () => { try { await navigator.clipboard.writeText(url); toast('הקישור הועתק'); } catch { prompt('העתיקו את הקישור:', url); } };
+    store.set('quickMe', { from:v('from'), fromTel:v('fromTel') }); store.set(KEY, [{ t:v('title'), n:v('to'), d:showDay(isoDay()), c, b:v('body') }, ...store.get(KEY, [])].slice(0, 30)); hist(); $('ready').hidden = false; $('ready').scrollIntoView({ block:'start' }); });
+};
+function start(){
+  show('make'); const me = store.get('quickMe', {}); $('from').value = me.from || ''; $('fromTel').value = me.fromTel || ''; hist();
+  const d = store.get('signDraft', null); store.set('signDraft', null); if (d && Date.now() - d.at < 36e5) { $('title').value = d.title || ''; $('body').value = (d.body || '').slice(0, 6000); $('to').value = d.name || ''; $('toTel').value = d.phone || ''; toast((d.body || '').length > 6000 ? 'המסמך ארוך מדי לחתימה פשוטה, והסוף נחתך' : 'המסמך מוכן. השלימו את הפרטים שלכם.'); }
+}
+let d = null, c = ''; const pad = new Pad($('pad')); $('clear').onclick = () => pad.clear();
+async function open(){ const j = await unpack(location.hash.slice(1)); d = JSON.parse(j); if (![d.t, d.b, d.f, d.p].every(x => typeof x === 'string') || !/^\d{9,15}$/.test(d.p)) throw Error('bad'); c = await code(j); document.title = d.t; $('who').textContent = `מסמך לחתימה מאת ${d.f}. קראו אותו עד הסוף וחתמו למטה.`; $('dTitle').textContent = d.t; $('dBody').textContent = d.b; $('name').value = d.n || ''; $('idRow').hidden = !d.i; show('sign'); pad.draw(); }
+$('signForm').onsubmit = e => {
+  e.preventDefault(); const n = v('name'), id = v('idn'); $('sErr').textContent = !n ? 'חסר שם מלא' : d.i && !/^\d{5,9}$/.test(id) ? 'מספר תעודת הזהות לא תקין' : pad.empty ? 'חסרה חתימה בתוך המסגרת' : !$('agree').checked ? 'צריך לאשר שקראתם את המסמך' : ''; if ($('sErr').textContent) return;
+  busy($('signBtn'), 'מכין...', async () => {
+    const p = new Paper(), sig = pad.image(), k = Math.min(200 / sig.width, 75 / sig.height); p.text(d.t, 20, { bold:true, center:true }); p.gap(12); p.text(d.b, 12); p.gap(18); p.need(210); p.rule(); p.gap(6); p.text('נחתם על ידי: ' + n, 12, { bold:true }); if (d.i) p.text('תעודת זהות: ' + id, 11); p.text('מועד: ' + new Date().toLocaleString('he-IL', { dateStyle:'long', timeStyle:'short' }) + ' (לפי שעון המכשיר של החותם)', 11); p.text('נשלח על ידי: ' + d.f, 11); p.gap(10); p.x.drawImage(sig, p.W - p.M - sig.width * k, p.y, sig.width * k, sig.height * k); p.gap(sig.height * k + 8); p.text('קוד המסמך: ' + c, 8, { color:'#5a6478' });
+    const bytes = await p.pdf(), name = fileName(d.t + ' - חתום') + '.pdf', can = !!(navigator.canShare && navigator.canShare({ files:[new File([bytes], name, { type:'application/pdf' })] })); $('back').textContent = d.f; $('sendHint').textContent = can ? `בחלון שייפתח בחרו וואטסאפ ואז את ${d.f}.` : 'הקובץ יירד למכשיר. אחר כך פתחו את הצ\'אט וצרפו אותו.'; $('send').onclick = () => shareFile(bytes, name); $('dl').onclick = () => download(bytes, name); $('chat').href = waLink(d.p, `שלום ${d.f}, חתמתי על המסמך: ${d.t}. הקובץ החתום מצורף.\nקוד: ${c}`); show('done'); scrollTo(0, 0);
+  });
+};
+if (document.body.dataset.guest) open().catch(e => { console.error(e); show('broken'); }); else start();
+window.addEventListener('hashchange', () => location.reload());
+</script>
+</body>
+</html>

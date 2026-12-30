@@ -28,7 +28,7 @@ const fail = msg => Object.assign(Error(msg), { shown:true });
 /* Path at the top. For a level between the home page and a tool, add it here: ['עורכי דין', '/law/'] */
 const ROOT = [['כל הכלים', '/']];
 // Tools explained in help.html get a link to their part of the guide
-const HELP = (location.pathname.match(/\/(documents|exhibits|pdf|redact|scan|requests|quote|meeting|projects|clock|deadlines|compare|tables|bulk|ocr|compress|rent|expenses)(\.html)?$/) || [])[1];
+const HELP = (location.pathname.match(/\/(documents|exhibits|pdf|redact|scan|requests|quote|meeting|projects|clock|deadlines|compare|tables|bulk|ocr|compress|rent|expenses|quicksign|selfsign)(\.html)?$/) || [])[1];
 if (!document.body.dataset.guest) document.querySelector('main').prepend(el('nav', { className:'crumbs', ariaLabel:'ניווט' }, ROOT.map(([t, h]) => el('a', { textContent:t, href:h })), el('span', { textContent:document.title }), HELP && el('a', { className:'how', textContent:'איך משתמשים?', href:'/help.html#' + HELP })));
 
 /* ---------- Files ---------- */
@@ -59,12 +59,12 @@ function backupLinks(key, reload){
   } });
   return el('p', { className:'hint' }, 'הנתונים נשמרים רק בדפדפן הזה. ', link('הורדת גיבוי', () => download(JSON.stringify({ key, data:store.get(key, null) }), key + '-backup.json', 'application/json'), { style:'padding:0' }), ' | ', link('טעינת גיבוי', () => pick.click(), { style:'padding:0' }), pick);
 }
-// The signature tool belongs to the site owner. Its buttons show only in a browser where the owner signed in
+// The full signature tool belongs to the site owner. Everyone else gets the simple one, which needs no server
 const canSign = (() => { try { return !!localStorage.getItem('signKey'); } catch { return false; } })();
 // Hands a text document to the signature tool on the same site
 function toSign(d){
   try { localStorage.setItem('signDraft', JSON.stringify({ at:Date.now(), title:'', body:'', name:'', phone:'', email:'', ...d })); } catch {}
-  location.href = '/auto_sign/';
+  location.href = canSign ? '/auto_sign/' : '/quicksign.html';
 }
 
 /* ---------- PDF libraries, loaded only when needed ---------- */
