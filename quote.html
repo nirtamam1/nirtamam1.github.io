@@ -12,7 +12,7 @@
 <body>
 <main>
 <h1>הצעת מחיר</h1>
-<p class="hint">ממלאים, שולחים ללקוח כ-PDF או לאישור בחתימה.</p>
+<p class="hint">ממלאים, ושולחים ללקוח כ-PDF מסודר.</p>
 <form id="form" novalidate>
 <div class="sheet"><h2>הפרטים שלכם</h2><div class="grid"><label>שם העסק<input id="m_name" maxlength="80"></label><label>עוסק או ח.פ.<input id="m_id" maxlength="20" inputmode="numeric"></label><label>טלפון<input type="tel" id="m_phone"></label><label>מייל<input type="email" id="m_email"></label></div><p class="hint">נשמר בדפדפן לפעם הבאה.</p></div>
 <div class="sheet"><h2>הלקוח</h2><div class="grid"><label>שם הלקוח<input id="c_name" maxlength="80"></label><label>טלפון<input type="tel" id="c_phone"></label><label>נושא ההצעה<input id="c_topic" maxlength="100"></label><label>מספר ההצעה<input id="num" inputmode="numeric" maxlength="12"></label><label>תאריך<input type="date" id="date"></label><label>בתוקף עד<input type="date" id="until"></label></div></div>
@@ -46,7 +46,7 @@ const name = () => fileName('הצעת מחיר ' + v('num') + ' ' + v('c_name'))
 $('form').oninput = total; $('addLine').onclick = addLine;
 $('form').onsubmit = e => { e.preventDefault(); const d = check(); if (d) busy($('pdf'), 'מכין...', async () => download(await make(d), name())); };
 $('share').onclick = e => { const d = check(); if (d) busy(e.target, 'מכין...', async () => shareFile(await make(d), name())); };
-$('sign').onclick = () => { const d = check(); if (d) toSign({ title:'הצעת מחיר ' + v('num'), name:v('c_name'), phone:v('c_phone'), body:[`מאת: ${v('m_name')}${v('m_id') ? ', עוסק/ח.פ. ' + v('m_id') : ''}`, `לכבוד: ${v('c_name')}`, `תאריך: ${showDay(v('date'))}`, v('until') && `בתוקף עד: ${showDay(v('until'))}`, v('c_topic') && `נושא: ${v('c_topic')}`, '', 'פירוט:', ...d.lines.map(l => `- ${l.t}: ${l.q.toLocaleString('he-IL')} x ${money(l.p)} = ${money(l.s)}`), '', ...d.rows.map(([a, b]) => `${a}: ${money(b)}`), v('notes') && '\nהערות ותנאים:\n' + v('notes'), '\nבחתימה כאן הלקוח מאשר את הצעת המחיר ואת תנאיה.'].filter(x => x !== false && x !== '' || x === '').join('\n') }); };
+$('sign').hidden = !canSign; $('sign').onclick = () => { const d = check(); if (d) toSign({ title:'הצעת מחיר ' + v('num'), name:v('c_name'), phone:v('c_phone'), body:[`מאת: ${v('m_name')}${v('m_id') ? ', עוסק/ח.פ. ' + v('m_id') : ''}`, `לכבוד: ${v('c_name')}`, `תאריך: ${showDay(v('date'))}`, v('until') && `בתוקף עד: ${showDay(v('until'))}`, v('c_topic') && `נושא: ${v('c_topic')}`, '', 'פירוט:', ...d.lines.map(l => `- ${l.t}: ${l.q.toLocaleString('he-IL')} x ${money(l.p)} = ${money(l.s)}`), '', ...d.rows.map(([a, b]) => `${a}: ${money(b)}`), v('notes') && '\nהערות ותנאים:\n' + v('notes'), '\nבחתימה כאן הלקוח מאשר את הצעת המחיר ואת תנאיה.'].filter(x => x !== false && x !== '' || x === '').join('\n') }); };
 function fresh(){ for (const k of ['c_name','c_phone','c_topic','notes','off']) $(k).value = ''; const n = +store.get('quoteNum', 0); $('num').value = Number.isFinite(n) ? n + 1 : 1; $('date').value = plus(0); $('until').value = plus(30); $('lines').replaceChildren(); addLine(); $('err').textContent = ''; total(); }
 $('fresh').onclick = () => { if (confirm('לנקות ולהתחיל הצעה חדשה?')) fresh(); };
 for (const [k, x] of Object.entries(store.get('quoteMe', {}))) if (ME.includes(k)) $(k).value = x; fresh();

@@ -21,7 +21,7 @@
 'use strict';
 LIBS.ocr = ['tesseract.js@5.1.1/dist/tesseract.min.js', 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F'];
 let run = 0, worker = null, label = ''; const say = t => { $('state').textContent = t; };
-async function engine(){ await lib('ocr'); return Tesseract.createWorker($('lang').value.split('+'), 1, { workerPath:CDN + 'tesseract.js@5.1.1/dist/worker.min.js', corePath:CDN + 'tesseract.js-core@5.1.1', logger:m => { if (m.status === 'recognizing text') say(`${label}: ${Math.round(m.progress * 100)}%`); else if (/load|init/.test(m.status) && !label) say('מוריד את קובצי השפה...'); } }); }
+async function engine(){ await lib('ocr'); return new Promise((ok, no) => Tesseract.createWorker($('lang').value.split('+'), 1, { workerPath:CDN + 'tesseract.js@5.1.1/dist/worker.min.js', corePath:CDN + 'tesseract.js-core@5.1.1', logger:m => { if (m.status === 'recognizing text') say(`${label}: ${Math.round(m.progress * 100)}%`); else if (/load|init/.test(m.status) && !label) say('מוריד את קובצי השפה...'); }, errorHandler:no }).then(ok, no)); }
 async function start(files){
   const me = ++run; if (worker) { worker.terminate(); worker = null; } $('res').hidden = false; $('stop').hidden = false; $('text').value = ''; label = ''; say('מתחיל...'); const add = t => { $('text').value += ($('text').value ? '\n\n' : '') + t.trim(); };
   const read = async (c, name) => { if (!worker) { const w = await engine(); if (me !== run) { w.terminate(); return; } worker = w; } label = name; const { data } = await worker.recognize(c); if (me === run) add(data.text); };

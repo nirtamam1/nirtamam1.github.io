@@ -50,7 +50,7 @@ function ready(){ const miss = names(now.body).filter(n => !val(n)); return !mis
 async function make(){ const p = new Paper(); p.text(now.name, 20, { bold:true, center:true }); p.gap(12); p.text(filled(), 12); return p.pdf(); }
 $('pdf').onclick = e => ready() && busy(e.target, 'מכין...', async () => download(await make(), fileName(now.name) + '.pdf'));
 $('share').onclick = e => ready() && busy(e.target, 'מכין...', async () => shareFile(await make(), fileName(now.name) + '.pdf'));
-$('sign').onclick = () => { if (!ready()) return; const find = re => { const n = names(now.body).find(x => re.test(x)); return n ? val(n) : ''; }; toSign({ title:now.name, body:filled(), name:find(/^שם (מלא|הלקוח)/), phone:find(/טלפון הלקוח/) }); };
+$('sign').hidden = !canSign; $('sign').onclick = () => { if (!ready()) return; const find = re => { const n = names(now.body).find(x => re.test(x)); return n ? val(n) : ''; }; toSign({ title:now.name, body:filled(), name:find(/^שם (מלא|הלקוח)/), phone:find(/טלפון הלקוח/) }); };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(filled()); toast('הטקסט הועתק'); } catch { toast('ההעתקה נחסמה בדפדפן'); } };
 $('clear').onclick = () => { values = {}; draw(); };
 load(); $('backup').append(backupLinks(KEY, load));

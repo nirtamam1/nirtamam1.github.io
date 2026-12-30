@@ -59,6 +59,8 @@ function backupLinks(key, reload){
   } });
   return el('p', { className:'hint' }, 'הנתונים נשמרים רק בדפדפן הזה. ', link('הורדת גיבוי', () => download(JSON.stringify({ key, data:store.get(key, null) }), key + '-backup.json', 'application/json'), { style:'padding:0' }), ' | ', link('טעינת גיבוי', () => pick.click(), { style:'padding:0' }), pick);
 }
+// The signature tool belongs to the site owner. Its buttons show only in a browser where the owner signed in
+const canSign = (() => { try { return !!localStorage.getItem('signKey'); } catch { return false; } })();
 // Hands a text document to the signature tool on the same site
 function toSign(d){
   try { localStorage.setItem('signDraft', JSON.stringify({ at:Date.now(), title:'', body:'', name:'', phone:'', email:'', ...d })); } catch {}
@@ -161,7 +163,7 @@ class Paper {
     this.font(size, bold); const rows = [];
     for (const para of String(text).replace(/\r/g, '').replace(/\t/g, '    ').split('\n')) {
       let cur = ''; const ltr = isLtr(para);
-      for (let w of para.split(/(?<= )/)) {
+      for (let w of para.match(/[^ ]* |[^ ]+$/g) || ['']) {
         if (cur && this.x.measureText((cur + w).trimEnd()).width > width) { rows.push([cur.trimEnd(), ltr]); cur = ''; }
         while (this.x.measureText(w.trimEnd()).width > width) { let n = 1; while (this.x.measureText(w.slice(0, n + 1)).width <= width) n++; rows.push([w.slice(0, n), ltr]); w = w.slice(n); }
         cur += w;
