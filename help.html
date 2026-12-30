@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>מדריך קצר</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+section{--c:#1c3fa8;margin:26px 0}section.people{--c:#17694a}section.time{--c:#a8431c}section.money{--c:#6a3d9a}
+h2{display:inline-block;margin:0 14px 0 0;padding:7px 20px 6px;background:var(--c);color:#fff;border-radius:10px 10px 0 0}
+.group{background:var(--paper);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:8px;overflow:hidden}
+details+details{border-top:1px solid var(--line)}
+summary{display:grid;grid-template-columns:190px 1fr 20px;gap:2px 14px;align-items:baseline;padding:14px 18px;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:22px;line-height:1;color:var(--c);grid-column:3;grid-row:1}
+details[open] summary::after{content:"\2212"}
+summary strong{font-size:18px}summary span{color:var(--muted)}
+summary:focus-visible{outline-offset:-3px}
+@media(max-width:560px){summary{grid-template-columns:1fr 20px}summary span{grid-column:1}summary::after{grid-column:2}}
+.in{padding:0 18px 18px}h3{font-size:16px;margin:8px 0 4px}ol,ul{margin:0 0 10px;padding:0 22px 0 0}li{margin:3px 0}
+.data{padding:9px 13px;background:var(--bg);border-radius:5px;font-size:16px}
+.go{display:inline-block;font-weight:700;padding:6px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>מדריך קצר</h1>
+<p>לחצו על כלי כדי לראות איך משתמשים בו.</p>
+<div class="sheet"><p><b>איפה המידע שלי?</b> ברוב הכלים הכול נשאר במכשיר שלכם ולא נשלח לשום מקום. היוצאים מן הכלל הם החתימה הדיגיטלית ומעקב הלקוחות כשהוא מחובר לשרת.</p><p style="margin:0"><b>חשוב:</b> מה שנשמר בדפדפן נמחק אם מנקים את נתוני הגלישה, ולא עובר לבד בין מחשב לטלפון. בכלים ששומרים רשימות יש "הורדת גיבוי" בתחתית הדף.</p></div>
+<div class="acts"><button class="link" type="button" id="all">פתיחת הכול</button></div>
+<section class="docs">
+<h2>מסמכים</h2>
+<div class="group">
+<details id="auto_sign"><summary><strong>חתימה דיגיטלית</strong><span>שולחים מסמך, והצד השני חותם עם האצבע בטלפון.</span></summary>
+<div class="in"><h3>איך משתמשים</h3><ol><li>כותבים מסמך חדש, או מעלים PDF ומסמנים איפה חותמים.</li><li>מוסיפים חותמים, עד 10, ושולחים לכל אחד קישור בוואטסאפ או ב-SMS.</li><li>כשכולם חתמו, ה-PDF החתום נשמר ונשלח במייל.</li></ol>
+<h3>כדאי לדעת</h3><ul><li>אפשר לדרוש קוד אימות במייל לפני שהמסמך נפתח.</li><li>&quot;בדיקת מקוריות&quot; מגלה אם קובץ חתום השתנה.</li><li>צריך מפתח ניהול. מי שרק חותם לא צריך כלום.</li></ul>
+<p class="data"><b>איפה המידע:</b> המסמכים נשמרים ב-Google Drive של בעל המערכת.</p><a class="go" href="/auto_sign/">פתיחת הכלי</a></div></details>
+<details id="documents"><summary><strong>מחולל מסמכים</strong><span>כותבים נוסח פעם אחת, ובכל פעם ממלאים רק את הפרטים.</span></summary>
+<div class="in"><h3>איך משתמשים</h3><ol><li>בוחרים תבנית, או יוצרים אחת חדשה.</li><li>פרט שמשתנה כותבים כך: {{שם הלקוח}}.</li><li>ממלאים, ומורידים כ-PDF או שולחים לחתימה.</li></ol>
+<h3>כדאי לדעת</h3><ul><li>{{היום}} מתמלא לבד בתאריך הנוכחי.</li></ul>
+<p class="data"><b>איפה המידע:</b> התבניות נשמרות בדפדפן. שליחה לחתימה מעבירה את המסמך למערכת החתימות.</p><a class="go" href="/documents.html">פתיחת הכלי</a></div></details>
+<details id="bulk"><summary><strong>מסמכים בכמות</strong><span>תבנית אחת ורשימה מאקסל, ויוצא מסמך לכל שורה.</span></summary>
+<div class="in"><h3>איך משתמשים</h3><ol><li>בוחרים תבנית שמורה, או כותבים נוסח עם {{שם מלא}}.</li><li>טוענים אקסל או מדביקים טבלה עם כותרות.</li><li>בודקים בתצוגה, ומורידים קובץ לכל שורה או PDF אחד.</li></ol>
+<h3>כדאי לדעת</h3><ul><li>עמודה ששמה זהה לשם השדה מתחברת לבד.</li><li>עד 500 שורות בפעם אחת.</li></ul>
+<p class="data"><b>איפה המידע:</b> הקבצים נשארים במכשיר ולא נשמרים.</p><a class="go" href="/bulk.html">פתיחת הכלי</a></div></details>
+<details id="exhibits"><summary><strong>בונה נספחים</strong><span>כמה קבצים הופכים ל-PDF אחד מסודר.</span></summary>
+<div class="in"><h3>איך משתמשים</h3><ol><li>מוסיפים קבצי PDF או תמונות, ונותנים שם לכל נספח.</li><li>מסדרים עם &quot;למעלה&quot; ו&quot;למטה&quot;.</li><li>לוחצים &quot;יצירת הקובץ&quot;.</li></ol>
+<h3>כדאי לדעת</h3><ul><li>תוכן העניינים לחיץ ומוביל לכל נספח.</li><li>אפשר לצרף מסמך ראשי לפני הנספחים, ולבחור מאיזה מספר מתחיל המספור.</li></ul>
+<p class="data"><b>איפה המידע:</b> הקבצים נשארים במכשיר ולא נשמרים.</p><a class="go" href="/exhibits.html">פתיחת הכלי</a></div></details>
+<details id="pdf"><summary><strong>עריכת PDF</strong><span>איחוד, פיצול, סיבוב, מחיקה, מספור וחותמת.</span></summary>
+<div class="in"><h3>איך משתמשים</h3><ol><li>מוסיפים קובץ אחד או כמה. הם מתחברים לפי הסדר.</li><li>לוחצים על עמודים כדי לבחור אותם, ואז מסובבים, מוחקים או מזיזים.</li><li>שומרים הכול, או רק את הנבחרים כקובץ נפרד.</li></ol>
+<h3>כדאי לדעת</h3><ul><li>חותמת כמו &quot;העתק&quot; או &quot;טיוטה&quot; מופיעה על כל עמוד.</li></ul>
+<p class="data"><b>איפה המידע:</b> הקבצים נשארים במכשיר ולא נשמרים.</p><a class="go" href="/pdf.html">פתיחת הכלי</a></div></details>
+<details id="redact"><summary><strong>השחרה והוספת טקסט</strong><span>מסתירים פרטים, או ממלאים שם, ת&quot;ז ותאריך על גבי מסמך.</span></summary>
+<div class="in"><h3>איך משתמשים</h3><ol><li>בוחרים קובץ, ואז &quot;השחרה&quot; או &quot;הוספת טקסט&quot;.</li><li>בהשחרה גוררים מלבן. בטקסט כותבים ולוחצים על המקום.</li><li>שומרים ובודקים את הקובץ לפני השליחה.</li></ol>
+<h3>כדאי לדעת</h3><ul><li>אחרי השחרה כל העמודים הופכים לתמונות, כדי שהמידע יימחק באמת. לכן אי אפשר לחפש בהם טקסט.</li><li>טקסטים שחוזרים על עצמם אפשר לשמור לשימוש חוזר.</li></ul>
+<p class="data"><b>איפה המידע:</b> הקובץ נשאר במכשיר. רק טקסטים ששמרתם נשארים בדפדפן.</p><a class="go" href="/redact.html">פתיחת הכלי</a></div></details>
+<details id="scan"><summary><strong>סריקה מהטלפון</strong><span>מצלמים דפים ומקבלים PDF נקי.</span></summary>
+<div class="in"><h3>איך משתמשים</h3><ol><li>מצלמים דף, או בוחרים תמונות קיימות.</li><li>גוררים את ארבע הנקודות לפינות הדף.</li><li>בוחרים מראה ומורידים או משתפים.</li></ol>
+<h3>כדאי לדעת</h3><ul><li>&quot;אפור ונקי&quot; מתאים לרוב המסמכים. לתמונות ולצבע עדיף &quot;צבעוני&quot;.</li></ul>
+<p class="data"><b>איפה המידע:</b> התמונות נשארות במכשיר ולא נשמרות.</p><a class="go" href="/scan.html">פתיחת הכלי</a></div></details>
+<details id="compare"><summary><strong>השוואת מסמכים</strong><span>מסמן כל מילה שנוספה או נמחקה בין שתי גרסאות.</span></summary>
+<div class="in"><h3>איך משתמשים</h3><ol><li>מעלים שתי גרסאות ב-Word או PDF, או מדביקים טקסט.</li><li>עוברים בין השינויים עם &quot;הבא&quot; ו&quot;הקודם&quot;.</li><li>&quot;רק השינויים&quot; מקצר מסמך ארוך.</li></ol>
+<h3>כדאי לדעת</h3><ul><li>בודק מילים, לא עיצוב או תמונות.</li><li>קובץ Word נותן תוצאה מדויקת יותר מ-PDF.</li></ul>
+<p class="data"><b>איפה המידע:</b> הקבצים נשארים במכשיר ולא נשמרים.</p><a class="go" href="/compare.html">פתיחת הכלי</a></div></details>
+<details id="ocr"><summary><strong>טקסט מסריקה</strong><span>הופך תמונה או PDF סרוק לטקסט שאפשר לערוך.</span></summary>
+<div class="in"><h3>איך משתמשים</h3><ol><li>בוחרים קבצים ושפה.</li><li>מחכים. כל עמוד לוקח קצת זמן.</li><li>קוראים, מתקנים ומעתיקים.</li></ol>
+<h3>כדאי לדעת</h3><ul><li>הזיהוי טועה לפעמים, במיוחד במספרים ובכתב יד.</li><li>בשימוש הראשון יורדים קובצי שפה מהאינטרנט.</li></ul>
+<p class="data"><b>איפה המידע:</b> הקבצים נשארים במכשיר ולא נשמרים.</p><a class="go" href="/ocr.html">פתיחת הכלי</a></div></details>
+<details id="compress"><summary><strong>הקטנת PDF</strong><span>לקבצים שגדולים מדי למייל או להגשה.</span></summary>
+<div class="in"><h3>איך משתמשים</h3><ol><li>בוחרים קובץ.</li><li>&quot;רגיל&quot; שומר על הטקסט. &quot;חזק&quot; הופך את העמודים לתמונות.</li><li>מורידים ובודקים שהכול קריא.</li></ol>
+<h3>כדאי לדעת</h3><ul><li>אם הקובץ כבר קטן, הכלי יגיד את זה.</li></ul>
+<p class="data"><b>איפה המידע:</b> הקבצים נשארים במכשיר ולא נשמרים.</p><a class="go" href="/compress.html">פתיחת הכלי</a></div></details>
+</div>
+</section>
+<section class="people">
+<h2>לקוחות</h2>
+<div class="group">
+<details id="clients"><summary><strong>מעקב לקוחות</strong><span>למי לפנות היום ולמה. מתאים במיוחד לסוכני ביטוח ופנסיה.</span></summary>
+<div class="in"><h3>איך משתמשים</h3><ol><li>מוסיפים לקוח, מוצרים ותאריכים.</li><li>המסך &quot;למי לפנות&quot; מציג את מי שצריך שיחה, עם הודעה מוכנה.</li><li>אחרי פגישה כותבים סיכום, ואפשר לשלוח אותו לחתימה.</li></ol>
+<h3>כדאי לדעת</h3><ul><li>אפשר לקבוע תזכורת בלחיצה ולהוסיף אותה ליומן Google.</li><li>בלי חיבור לשרת זו הדגמה. לא להכניס בה לקוחות אמיתיים.</li></ul>
+<p class="data"><b>איפה המידע:</b> בהדגמה הנתונים בדפדפן. עם שרת הם בגיליון Google של מי שהתקין אותו.</p><a class="go" href="/clients.html">פתיחת הכלי</a></div></details>
+<details id="requests"><summary><strong>בקשת מסמכים</strong><span>מה ביקשתם מכל לקוח, מה הגיע ומה חסר.</span></summary>
+<div class="in"><h3>איך משתמשים</h3><ol><li>פותחים בקשה, ובוחרים רשימה מוכנה או כותבים אחת.</li><li>שולחים את ההודעה בוואטסאפ.</li><li>מסמנים מה הגיע. התזכורת הבאה תכלול רק את מה שחסר.</li></ol>
+<h3>כדאי לדעת</h3><ul><li>רשימה שחוזרת על עצמה אפשר לשמור.</li></ul>
+<p class="data"><b>איפה המידע:</b> הנתונים נשמרים רק בדפדפן שלכם. הורידו גיבוי מדי פעם.</p><a class="go" href="/requests.html">פתיחת הכלי</a></div></details>
+<details id="quote"><summary><strong>הצעת מחיר</strong><span>הצעה מסודרת ב-PDF, או לאישור בחתימה.</span></summary>
+<div class="in"><h3>איך משתמשים</h3><ol><li>ממלאים את פרטי העסק. הם נשמרים לפעם הבאה.</li><li>מוסיפים שורות, ובוחרים אם המחירים כוללים מע&quot;מ.</li><li>מורידים, משתפים או שולחים לחתימה.</li></ol>
+<h3>כדאי לדעת</h3><ul><li>זו לא חשבונית מס ולא קבלה.</li><li>שיעור המע&quot;מ ניתן לשינוי. ודאו שהוא מעודכן.</li></ul>
+<p class="data"><b>איפה המידע:</b> פרטי העסק נשמרים בדפדפן. ההצעה עצמה לא נשמרת, אז הורידו אותה.</p><a class="go" href="/quote.html">פתיחת הכלי</a></div></details>
+<details id="meeting"><summary><strong>תיאום פגישה</strong><span>מציעים כמה מועדים, והלקוח בוחר.</span></summary>
+<div class="in"><h3>איך משתמשים</h3><ol><li>מוסיפים עד 12 מועדים ויוצרים קישור.</li><li>הלקוח בוחר מועד ושולח אישור בוואטסאפ.</li><li>כל צד מוסיף את הפגישה ליומן שלו.</li></ol>
+<h3>כדאי לדעת</h3><ul><li>הכלי לא מחובר ליומן. שמרו את המועדים שהצעתם פנויים.</li></ul>
+<p class="data"><b>איפה המידע:</b> המועדים, השם והטלפון שלכם נמצאים בתוך הקישור.</p><a class="go" href="/meeting.html">פתיחת הכלי</a></div></details>
+<details id="check"><summary><strong>דף בדיקה ללקוחות</strong><span>דף שסוכן ביטוח שולח, ומביא פניות בוואטסאפ.</span></summary>
+<div class="in"><h3>איך משתמשים</h3><ol><li>ממלאים שם וטלפון ומקבלים קישור אישי.</li><li>מי שנכנס בודק ביטוח חיים או דמי ניהול.</li><li>בסוף הוא יכול לפנות אליכם עם התוצאה.</li></ol>
+<h3>כדאי לדעת</h3><ul><li>התוצאה היא הערכה כללית ולא ייעוץ.</li></ul>
+<p class="data"><b>איפה המידע:</b> מה שהמבקר מזין נשאר במכשיר שלו.</p><a class="go" href="/check.html">פתיחת הכלי</a></div></details>
+</div>
+</section>
+<section class="time">
+<h2>עבודה וזמן</h2>
+<div class="group">
+<details id="projects"><summary><strong>ניהול פרויקטים</strong><span>משימות, באגים, גרף וגאנט.</span></summary>
+<div class="in"><h3>איך משתמשים</h3><ol><li>פותחים פרויקט, או טוענים דוגמה כדי להתרשם.</li><li>מוסיפים משימות, באגים ואבני דרך עם תאריכים.</li><li>עוקבים בסקירה, בלוח, בגאנט או ברשימה.</li></ol>
+<h3>כדאי לדעת</h3><ul><li>עם עכבר אפשר לגרור כרטיסים בלוח ופסים בגאנט.</li><li>&quot;העתקת עדכון סטטוס&quot; מכינה טקסט למייל או לוואטסאפ.</li><li>&quot;הוספת כמה יחד&quot; מקבלת רשימה מאקסל.</li></ul>
+<p class="data"><b>איפה המידע:</b> הנתונים נשמרים רק בדפדפן שלכם. הורידו גיבוי מדי פעם.</p><a class="go" href="/projects.html">פתיחת הכלי</a></div></details>
+<details id="clock"><summary><strong>שעון עבודה</strong><span>שעות לפי לקוח ונושא, ודוח חודשי לחיוב.</span></summary>
+<div class="in"><h3>איך משתמשים</h3><ol><li>כותבים לקוח ולוחצים &quot;התחלה&quot;.</li><li>בסיום לוחצים &quot;סיום ושמירה&quot;.</li><li>בוחרים חודש, ומורידים דוח PDF או קובץ לאקסל.</li></ol>
+<h3>כדאי לדעת</h3><ul><li>השעון ממשיך לספור גם אם סוגרים את הדף.</li><li>שכחתם להפעיל? יש &quot;הוספה ידנית&quot;.</li></ul>
+<p class="data"><b>איפה המידע:</b> הנתונים נשמרים רק בדפדפן שלכם. הורידו גיבוי מדי פעם.</p><a class="go" href="/clock.html">פתיחת הכלי</a></div></details>
+<details id="tables"><summary><strong>השוואת טבלאות</strong><span>שני קובצי אקסל: מה חסר ומה לא תואם.</span></summary>
+<div class="in"><h3>איך משתמשים</h3><ol><li>טוענים שתי טבלאות או מדביקים אותן.</li><li>בוחרים עמודת מזהה, כמו מספר פוליסה, ומה להשוות.</li><li>מקבלים רשימת הבדלים, גם לאקסל.</li></ol>
+<h3>כדאי לדעת</h3><ul><li>אם אותו מזהה מופיע כמה פעמים, אפשר לחבר את הסכומים.</li><li>אפשר לקבוע הפרש מותר, למשל שקל אחד.</li></ul>
+<p class="data"><b>איפה המידע:</b> הקבצים נשארים במכשיר ולא נשמרים.</p><a class="go" href="/tables.html">פתיחת הכלי</a></div></details>
+<details id="deadlines"><summary><strong>מחשבון מועדים</strong><span>מתי נגמרים 30 יום, כולל שבתות וחגים.</span></summary>
+<div class="in"><h3>איך משתמשים</h3><ol><li>בוחרים תאריך, כמות ויחידה: ימים, ימי עבודה או חודשים.</li><li>מוסיפים תקופות שלא סופרים, כמו פגרה.</li><li>מקבלים את התאריך והסבר למה הוא זז.</li></ol>
+<h3>כדאי לדעת</h3><ul><li>כלי עזר בלבד. למועד משפטי בדקו את הדין שחל עליו.</li></ul>
+<p class="data"><b>איפה המידע:</b> שום דבר לא נשמר.</p><a class="go" href="/deadlines.html">פתיחת הכלי</a></div></details>
+</div>
+</section>
+<section class="money">
+<h2>כסף ונכסים</h2>
+<div class="group">
+<details id="expenses"><summary><strong>מעקב הוצאות</strong><span>קבלה, סכום וקטגוריה, ודוח חודשי.</span></summary>
+<div class="in"><h3>איך משתמשים</h3><ol><li>מזינים סכום, ואם רוצים מצלמים את הקבלה.</li><li>בוחרים חודש ורואים לאן הלך הכסף.</li><li>מורידים דוח PDF עם הקבלות, או אקסל.</li></ol>
+<h3>כדאי לדעת</h3><ul><li>הגיבוי לא כולל את התמונות. דוח PDF חודשי שומר אותן.</li></ul>
+<p class="data"><b>איפה המידע:</b> הנתונים נשמרים רק בדפדפן שלכם. הורידו גיבוי מדי פעם.</p><a class="go" href="/expenses.html">פתיחת הכלי</a></div></details>
+<details id="rent"><summary><strong>ניהול שכירות</strong><span>תשלומים, מועדי חוזה ותקלות לכל דירה.</span></summary>
+<div class="in"><h3>איך משתמשים</h3><ol><li>מוסיפים דירה, שוכר ותאריכי חוזה.</li><li>לוחצים על חודש כדי לסמן ששולם.</li><li>רושמים תקלות ומסמנים כשטופלו.</li></ol>
+<h3>כדאי לדעת</h3><ul><li>יש תזכורת תשלום מוכנה לוואטסאפ.</li><li>90 יום לפני סוף החוזה מופיעה התראה.</li></ul>
+<p class="data"><b>איפה המידע:</b> הנתונים נשמרים רק בדפדפן שלכם. הורידו גיבוי מדי פעם.</p><a class="go" href="/rent.html">פתיחת הכלי</a></div></details>
+</div>
+</section>
+</main>
+<script src="kit.js"></script>
+<script>
+'use strict';
+const items = [...document.querySelectorAll('details')];
+// Someone who came with a personal link sees only the tools chosen for them
+try { const only = sessionStorage.getItem('onlyTools'), want = (only || 'all').split(','); if (only && only !== 'all' && items.some(d => want.includes(d.id))) { items.forEach(d => { d.hidden = !want.includes(d.id); }); document.querySelectorAll('section').forEach(s => { s.hidden = ![...s.querySelectorAll('details')].some(d => !d.hidden); }); } } catch {}
+$('all').onclick = () => { const o = !items.every(d => d.open); items.forEach(d => { d.open = o; }); $('all').textContent = o ? 'סגירת הכול' : 'פתיחת הכול'; };
+function jump(){ const d = document.getElementById(location.hash.slice(1)); if (d && d.tagName === 'DETAILS' && !d.hidden) { d.open = true; d.scrollIntoView({ block:'start' }); } }
+window.addEventListener('hashchange', jump); jump();
+</script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>השוואת מסמכים</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+#out{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75}
+ins{background:#d9f0e4;color:#0f4d36;text-decoration:underline;text-underline-offset:3px;padding:1px 2px}
+del{background:#fbe0dc;color:#8a2116;padding:1px 2px}
+.now ins,.now del,ins.now,del.now{outline:2px solid var(--pen);outline-offset:1px}
+.skip{display:block;color:var(--muted);text-align:center;border-block:1px dashed var(--line);margin:8px 0;padding:3px;font-size:14px}
+.stick{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:6px 0}
+@media print{body{background:#fff}.crumbs,.no-print,#toast{display:none!important}.sheet{border:0;padding:0}ins,del{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main class="wide">
+<h1>השוואת מסמכים</h1>
+<p class="hint no-print">שתי גרסאות של אותו מסמך, עם סימון של כל מילה שנוספה או נמחקה. הקבצים לא עוזבים את המחשב שלכם.</p>
+<form id="form" class="no-print"><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-items:start">
+<div class="sheet"><h2>הגרסה הישנה</h2><label>קובץ<small>Word (docx), PDF או טקסט</small><input type="file" id="fa" accept=".docx,.pdf,.txt"></label><label>או טקסט להדבקה<textarea id="a" style="min-height:170px"></textarea></label></div>
+<div class="sheet"><h2>הגרסה החדשה</h2><label>קובץ<small>Word (docx), PDF או טקסט</small><input type="file" id="fb" accept=".docx,.pdf,.txt"></label><label>או טקסט להדבקה<textarea id="b" style="min-height:170px"></textarea></label></div></div>
+<button class="btn" id="go">השוואה</button><p class="err" id="err" role="alert"></p></form>
+<div id="res" hidden><div class="stick no-print"><div class="bar"><strong id="sum" role="status"></strong><div class="acts"><button class="link" type="button" id="prev">הקודם</button><button class="link" type="button" id="next">הבא</button><button class="link" type="button" id="only">רק השינויים</button><button class="link" type="button" id="print">הדפסה או PDF</button></div></div></div>
+<div class="sheet"><p class="hint"><ins>נוסף</ins> <del>נמחק</del></p><div id="out"></div></div><p class="hint">ההשוואה בודקת מילים, לא עיצוב, תמונות או חתימות. בקובצי PDF ייתכנו הבדלים שנובעים מסדר הטקסט בקובץ.</p></div>
+</main>
+<script src="kit.js"></script><script src="files.js"></script>
+<script>
+'use strict';
+let parts = [], only = false, at = -1;
+for (const k of ['a','b']) $('f' + k).onchange = async () => { const f = $('f' + k).files[0]; if (!f) return; $('err').textContent = ''; $(k).value = 'קורא את הקובץ...'; try { $(k).value = await textOf(f); } catch (e) { $(k).value = ''; $('f' + k).value = ''; $('err').textContent = e.shown ? f.name + ': ' + e.message : 'לא הצלחתי לקרוא את ' + f.name; } };
+// Words are compared; spaces and line breaks travel with the word before them
+const words = t => (t.normalize('NFC').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\u05f3’‘]/g, "'").replace(/[\u05f4“”]/g, '"').replace(/[–—־]/g, '-').trim().match(/\S+\s*/g) || []).map(w => ({ w, k:w.trim() }));
+function diff(A, B, limit = 4000){ // Myers. Returns [type, from, to] with type 0 same, -1 removed (in A), 1 added (in B)
+  let s = 0, ea = A.length, eb = B.length; while (s < ea && s < eb && A[s].k === B[s].k) s++; while (ea > s && eb > s && A[ea - 1].k === B[eb - 1].k) { ea--; eb--; }
+  const out = [], push = (t, i, j) => { if (i === j) return; const l = out[out.length - 1]; if (l && l[0] === t && l[2] === i) l[2] = j; else out.push([t, i, j]); }; push(0, 0, s); const n = ea - s, m = eb - s;
+  if (n && m) {
+    const max = Math.min(n + m, limit), trace = []; let v = new Int32Array(3), found = -1; // v holds diagonals -d-1..d+1
+    outer: for (let d = 0; d <= max; d++) { const nv = new Int32Array(2 * d + 3), get = k => d && Math.abs(k) <= d - 1 ? v[k + d] : -1; for (let k = -d; k <= d; k += 2) { let x = d === 0 ? 0 : k === -d || k !== d && get(k - 1) < get(k + 1) ? get(k + 1) : get(k - 1) + 1, y = x - k; while (x < n && y < m && A[s + x].k === B[s + y].k) { x++; y++; } nv[k + d + 1] = x; if (x >= n && y >= m) { trace.push(nv); found = d; break outer; } } trace.push(nv); v = nv; }
+    if (found < 0) { push(-1, s, ea); push(1, s, eb); }
+    else { const back = []; let x = n, y = m; for (let d = found; d > 0; d--) { const p = trace[d - 1], g = k => Math.abs(k) <= d - 1 ? p[k + d] : -1, k = x - y, down = k === -d || k !== d && g(k - 1) < g(k + 1), pk = down ? k + 1 : k - 1, px = g(pk), py = px - pk, sx = down ? px : px + 1, sy = down ? py + 1 : py; if (x > sx) back.push([0, s + sx, s + x, s + sy]); back.push(down ? [1, s + py, s + py + 1] : [-1, s + px, s + px + 1]); x = px; y = py; } if (x) back.push([0, s, s + x]); back.reverse().forEach(([t, i, j]) => push(t, i, j)); }
+  } else { push(-1, s, ea); push(1, s, eb); }
+  push(0, ea, A.length); return out;
+}
+// Tiny matches between big changes make the result hard to read, so they join the change around them
+function tidy(ops, A, B){
+  const seg = []; let b = 0; for (const [t, i, j] of ops) { if (t === 0) { seg.push({ same:A.slice(i, j), b:B.slice(b, b + j - i) }); b += j - i; } else { let l = seg[seg.length - 1]; if (!l || l.same) seg.push(l = { del:[], ins:[] }); if (t < 0) l.del.push(...A.slice(i, j)); else { l.ins.push(...B.slice(i, j)); b = j; } } }
+  const out = []; for (let i = 0; i < seg.length; i++) { const x = seg[i], p = out[out.length - 1], q = seg[i + 1]; if (x.same && p && !p.same && q && x.same.map(w => w.k).join('').length <= 3 && x.same.length <= 2 && !x.same.some(w => w.w.includes('\n')) && p.del.length + q.del.length > 3 && p.ins.length + q.ins.length > 3) { p.del.push(...x.same, ...q.del); p.ins.push(...x.b, ...q.ins); i++; } else out.push(x); } return out;
+}
+const join = l => l.map(w => w.w).join('');
+function draw(){
+  $('only').textContent = only ? 'כל המסמך' : 'רק השינויים'; $('out').replaceChildren(...parts.flatMap((p, i) => {
+    if (!p.same) return [el('span', { className:'ch', tabIndex:-1 }, p.del.length ? el('del', { textContent:join(p.del).trimEnd() }) : null, p.del.length && p.ins.length ? ' ' : null, p.ins.length ? el('ins', { textContent:join(p.ins).trimEnd() }) : null, (join(p.ins.length ? p.ins : p.del).match(/\s+$/) || [' '])[0])];
+    if (!only || p.b.length < 34) return [join(p.b)]; return [i ? join(p.b.slice(0, 12)) : '', el('span', { className:'skip', textContent:`${p.b.length - (i ? 12 : 0) - (i < parts.length - 1 ? 12 : 0)} מילים בלי שינוי` }), i < parts.length - 1 ? join(p.b.slice(-12)) : ''];
+  })); at = -1;
+}
+$('form').onsubmit = e => {
+  e.preventDefault(); const A = words($('a').value), B = words($('b').value); $('err').textContent = ''; $('res').hidden = true; if (!A.length || !B.length) return void ($('err').textContent = 'צריך שתי גרסאות להשוואה'); if (A.length + B.length > 400000) return void ($('err').textContent = 'המסמכים ארוכים מדי');
+  busy($('go'), 'משווה...', async () => { await new Promise(r => setTimeout(r, 30)); parts = tidy(diff(A, B), A, B); const ch = parts.filter(p => !p.same), add = ch.reduce((s, p) => s + p.ins.length, 0), rem = ch.reduce((s, p) => s + p.del.length, 0);
+    $('sum').textContent = ch.length ? `${ch.length === 1 ? 'מקום אחד השתנה' : ch.length + ' מקומות השתנו'}. מילים שנוספו: ${add}, שנמחקו: ${rem}` : 'אין הבדל בטקסט'; for (const b of ['prev','next','only']) $(b).disabled = !ch.length; only = false; draw(); $('res').hidden = false; $('res').scrollIntoView({ block:'start' }); });
+};
+function go(d){ const c = [...document.querySelectorAll('.ch')]; if (!c.length) return; if (c[at]) c[at].classList.remove('now'); at = (at + d + c.length) % c.length; c[at].classList.add('now'); c[at].scrollIntoView({ block:'center', behavior:'smooth' }); }
+$('next').onclick = () => go(1); $('prev').onclick = () => go(at < 0 ? 0 : -1); $('only').onclick = () => { only = !only; draw(); }; $('print').onclick = () => print();
+</script>
+</body>
+</html>

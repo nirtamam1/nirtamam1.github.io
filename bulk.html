@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>מסמכים בכמות</title>
+<link rel="stylesheet" href="kit.css">
+<style>#preview{white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext}</style>
+</head>
+<body>
+<main>
+<h1>מסמכים בכמות</h1>
+<p class="hint">תבנית אחת ורשימה מאקסל, ויוצא מסמך לכל שורה. הכול קורה בדפדפן שלכם.</p>
+<div class="sheet"><h2>1. התבנית</h2><label>תבנית ממחולל המסמכים<select id="pick"></select></label><label>כותרת המסמך<input id="name" maxlength="80"></label><label>הנוסח<small>כל פרט שמשתנה נכתב כך: {{שם מלא}}</small><textarea id="body" style="min-height:190px" maxlength="20000"></textarea></label></div>
+<div class="sheet"><h2>2. הרשימה</h2><label>קובץ<small>xlsx או CSV. השורה הראשונה היא שמות העמודות.</small><input type="file" id="file" accept=".xlsx,.xlsm,.csv"></label><label id="sheetL" hidden>גיליון<select id="sheet"></select></label><textarea id="paste" placeholder="או העתיקו מאקסל, כולל שורת הכותרות, והדביקו כאן" style="min-height:80px"></textarea><p class="hint" id="info" style="margin-top:8px"></p></div>
+<form class="sheet" id="opts" hidden><h2>3. מה נכנס לאן</h2><div class="grid" id="map"></div><label>שם לכל קובץ לפי העמודה<select id="by"></select></label><label>איך לשמור<select id="how"><option value="zip">קובץ נפרד לכל שורה, בתוך ZIP</option><option value="one">PDF אחד עם כל המסמכים</option></select></label>
+<div class="bar"><strong id="which"></strong><div class="acts"><button class="link" type="button" id="prev">הקודם</button><button class="link" type="button" id="next">הבא</button></div></div><div class="sheet" id="preview" style="background:var(--bg)"></div><p class="err" id="warn"></p><button class="btn" id="go"></button></form>
+</main>
+<script src="kit.js"></script><script src="files.js"></script>
+<script>
+'use strict';
+const saved = store.get('docTemplates', []), RE = /\{\{\s*([^{}]+?)\s*\}\}/g, norm = s => s.replace(/["'״׳\s]/g, ''); let table = null, sheets = [], row = 0, map = {};
+$('pick').replaceChildren(new Option(saved.length ? 'בחירת תבנית' : 'עוד אין תבניות שמורות', ''), ...saved.map((t, i) => new Option(t.name, i))); $('pick').onchange = () => { const t = saved[$('pick').value]; if (t) { $('name').value = t.name; $('body').value = t.body; fields(); } };
+$('name').value = 'אישור'; $('body').value = 'תאריך: {{היום}}\n\nלכבוד\n{{שם מלא}}\n\nהננו לאשר כי {{פרטים}}.\n\nבברכה,';
+const names = () => [...new Set([...$('body').value.matchAll(RE)].map(m => m[1]))].filter(n => n !== 'היום'), value = (n, r) => n === 'היום' ? showDay(isoDay()) : map[n] >= 0 ? r[map[n]] || '' : '', text = r => $('body').value.replace(RE, (_, n) => value(n, r) || '________');
+function fields(){
+  if (!table) return void ($('opts').hidden = true); const want = names(); for (const n of want) if (!(n in map) || map[n] >= table.head.length) map[n] = table.head.findIndex(h => norm(h) === norm(n));
+  $('map').replaceChildren(...want.map(n => { const s = el('select', { onchange(){ map[n] = +s.value; draw(); } }, new Option('בלי, להשאיר קו', -1), table.head.map((h, i) => new Option(h, i))); s.value = map[n]; return el('label', {}, n, s); })); const keep = $('by').value; $('by').replaceChildren(...table.head.map((h, i) => new Option(h, i))); $('by').value = keep && +keep < table.head.length ? keep : Math.max(0, table.head.findIndex(h => /שם/.test(h))); $('opts').hidden = false; draw();
+}
+function draw(){ row = Math.min(Math.max(row, 0), table.rows.length - 1); const r = table.rows[row]; $('which').textContent = `תצוגה: ${row + 1} מתוך ${table.rows.length}`; $('prev').disabled = !row; $('next').disabled = row === table.rows.length - 1; $('preview').textContent = $('name').value + '\n\n' + text(r); const miss = names().filter(n => map[n] < 0), holes = table.rows.filter(r => names().some(n => map[n] >= 0 && !value(n, r))).length; $('warn').textContent = [miss.length && 'לא נבחרה עמודה עבור: ' + miss.join(', '), holes && `שורות עם פרט חסר: ${holes}, ובמקומו יופיע קו`].filter(Boolean).join('. '); $('go').textContent = table.rows.length === 1 ? 'יצירת מסמך אחד' : `יצירת ${table.rows.length} מסמכים`; }
+function use(i){ try { table = shape(sheets[i].rows); if (!table.rows.length) throw fail('יש רק שורת כותרות, בלי נתונים'); if (table.rows.length > 500) throw fail('אפשר עד 500 שורות בפעם אחת'); $('info').textContent = `שורות: ${table.rows.length}. עמודות: ${table.head.join(', ')}`; row = 0; map = {}; } catch (e) { table = null; $('info').textContent = e.message; } fields(); }
+function load(s){ sheets = s; $('sheet').replaceChildren(...s.map((x, i) => new Option(x.name, i))); $('sheetL').hidden = s.length < 2; use(0); }
+$('file').onchange = async () => { if ($('file').files[0]) try { load(await readTable($('file').files[0])); $('paste').value = ''; } catch (e) { console.error(e); $('info').textContent = e.shown ? e.message : 'לא הצלחתי לקרוא את הקובץ'; } }; $('sheet').onchange = () => use(+$('sheet').value); $('paste').oninput = () => { if ($('paste').value.trim()) load([{ name:'', rows:parseCsv($('paste').value) }]); };
+$('body').oninput = fields; $('name').oninput = () => table && draw(); $('by').onchange = draw; $('prev').onclick = () => { row--; draw(); }; $('next').onclick = () => { row++; draw(); };
+$('opts').onsubmit = e => { e.preventDefault(); busy($('go'), 'מתחיל...', async () => {
+  const files = [], used = {}, one = $('how').value === 'one'; await lib('pdflib'); const all = one && await PDFLib.PDFDocument.create();
+  for (let i = 0; i < table.rows.length; i++) { const r = table.rows[i], p = new Paper(); $('go').textContent = `מכין ${i + 1} מתוך ${table.rows.length}...`; if ($('name').value.trim()) { p.text($('name').value.trim(), 20, { bold:true, center:true }); p.gap(12); } p.text(text(r), 12); const bytes = await p.pdf(); p.pages.forEach(c => { c.width = 0; });
+    if (one) { const src = await PDFLib.PDFDocument.load(bytes); (await all.copyPages(src, src.getPageIndices())).forEach(x => all.addPage(x)); } else { let n = fileName(r[+$('by').value] || 'שורה ' + (i + 1)); used[n] = (used[n] || 0) + 1; if (used[n] > 1) n += ` (${used[n]})`; files.push({ name:n + '.pdf', bytes }); } }
+  const base = fileName($('name').value); if (one) download(await all.save(), base + '.pdf'); else download(makeZip(files), base + '.zip', 'application/zip'); toast(`מוכן: ${table.rows.length} מסמכים`);
+}); };
+</script>
+</body>
+</html>

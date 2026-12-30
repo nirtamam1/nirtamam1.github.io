@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>הקטנת PDF</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<main>
+<h1>הקטנת PDF</h1>
+<p class="hint">לקבצים שגדולים מדי למייל או להגשה. הקובץ לא עוזב את המחשב שלכם.</p>
+<div class="drop" id="drop"><label style="margin:0">בחירת קובץ<input type="file" id="file" accept="application/pdf"></label><p class="hint" id="info" style="margin:8px 0 0"></p></div>
+<form class="sheet" id="opts" hidden><label class="check"><input type="radio" name="m" value="soft" checked><span><strong>רגיל.</strong> מקטין את התמונות. הטקסט נשאר חד וניתן לחיפוש.</span></label><label class="check"><input type="radio" name="m" value="hard"><span><strong>חזק.</strong> הופך כל עמוד לתמונה. מתאים לסריקות. אי אפשר לחפש בטקסט.</span></label><label>איכות<select id="q"><option value="hi">גבוהה, להדפסה</option><option value="mid" selected>רגילה</option><option value="lo">נמוכה, הקובץ הקטן ביותר</option></select></label><button class="btn" id="go">הקטנה</button></form>
+<div class="sheet" id="res" hidden><h2 id="head"></h2><p id="sub"></p><button class="btn" type="button" id="save">הורדת הקובץ</button><p class="hint" style="margin-top:10px">פתחו ובדקו שהכול קריא. שמרו גם את המקור.</p></div>
+</main>
+<script src="kit.js"></script>
+<script>
+'use strict';
+let src = null, name = '', out = null; const size = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB', Q = { hi:[200, .82], mid:[140, .68], lo:[96, .5] };
+dropZone($('drop'), $('file'), async f => { $('res').hidden = $('opts').hidden = true; try { if (!/\.pdf$/i.test(f[0].name)) throw fail('צריך לבחור קובץ PDF'); src = new Uint8Array(await f[0].arrayBuffer()); name = f[0].name.replace(/\.pdf$/i, ''); const n = (await editPdf(src)).getPageCount(); $('info').textContent = `\u2068${f[0].name}\u2069: \u2068${size(src.length)}\u2069, ${n === 1 ? 'עמוד אחד' : n + ' עמודים'}`; $('opts').hidden = false; } catch (e) { $('info').textContent = e.shown ? e.message : 'לא הצלחתי לפתוח את הקובץ'; } });
+// Replaces large JPEG and plain RGB or gray pictures inside the file with smaller ones
+async function soft(dpi, q){
+  const doc = await editPdf(src), L = PDFLib, N = s => L.PDFName.of(s), cx = doc.context, side = Math.round(dpi * 11); let done = 0; const list = cx.enumerateIndirectObjects().filter(([, o]) => o instanceof L.PDFRawStream && o.dict.lookup(N('Subtype')) === N('Image'));
+  for (const [ref, o] of list) {
+    const d = o.dict, g = k => d.lookup(N(k)), w = g('Width')?.asNumber?.(), h = g('Height')?.asNumber?.(); if (!w || !h || o.contents.length < 15000 || g('ImageMask')?.asBoolean?.() || d.get(N('Mask')) || d.get(N('Decode')) || w * h > 1e8) continue; let fl = g('Filter'); if (fl instanceof L.PDFArray) { if (fl.size() !== 1) continue; fl = fl.lookup(0); } let cs = g('ColorSpace'), n = cs === N('DeviceRGB') ? 3 : cs === N('DeviceGray') ? 1 : 0; if (!n && cs instanceof L.PDFArray && cs.lookup(0) === N('ICCBased')) n = cs.lookup(1)?.dict?.lookup(N('N'))?.asNumber() || 0; if (n !== 1 && n !== 3) continue;
+    let pic; try { if (fl === N('DCTDecode')) pic = await createImageBitmap(new Blob([o.contents], { type:'image/jpeg' }), { colorSpaceConversion:'none' }); else if (fl === N('FlateDecode') && g('BitsPerComponent')?.asNumber() === 8 && !((g('DecodeParms') instanceof L.PDFDict) && (g('DecodeParms').lookup(N('Predictor'))?.asNumber() || 1) > 1)) { const raw = L.decodePDFRawStream(o).decode(); if (raw.length < w * h * n) continue; const im = new ImageData(w, h); for (let i = 0, j = 0; i < w * h; i++, j += n) { im.data[i * 4] = raw[j]; im.data[i * 4 + 1] = raw[j + (n === 3 ? 1 : 0)]; im.data[i * 4 + 2] = raw[j + (n === 3 ? 2 : 0)]; im.data[i * 4 + 3] = 255; } pic = await createImageBitmap(im); } else continue; } catch { continue; }
+    const k = Math.min(1, side / Math.max(w, h)), c = el('canvas', { width:Math.max(1, Math.round(w * k)), height:Math.max(1, Math.round(h * k)) }); c.getContext('2d').drawImage(pic, 0, 0, c.width, c.height); pic.close(); const b = await canvasBytes(c, 'image/jpeg', q); if (b.length > o.contents.length * .92) continue; const nd = d.clone(cx); for (const x of ['Filter','DecodeParms','Length','ColorSpace','Width','Height','BitsPerComponent']) nd.delete(N(x)); nd.set(N('Filter'), N('DCTDecode')); nd.set(N('ColorSpace'), N('DeviceRGB')); nd.set(N('Width'), L.PDFNumber.of(c.width)); nd.set(N('Height'), L.PDFNumber.of(c.height)); nd.set(N('BitsPerComponent'), L.PDFNumber.of(8)); nd.set(N('Length'), L.PDFNumber.of(b.length)); cx.assign(ref, L.PDFRawStream.of(nd, b)); done++; $('go').textContent = `מקטין תמונה ${done}...`;
+  }
+  return doc.save({ useObjectStreams:true });
+}
+async function hard(dpi, q){ await lib('pdflib'); const pdf = await viewPdf(src), doc = await PDFLib.PDFDocument.create(); for (let i = 1; i <= pdf.numPages; i++) { $('go').textContent = `עמוד ${i} מתוך ${pdf.numPages}...`; const p = await pdf.getPage(i), v1 = p.getViewport({ scale:1 }), v = p.getViewport({ scale:Math.min(dpi / 72, 3500 / Math.max(v1.width, v1.height)) }), c = el('canvas', { width:Math.ceil(v.width), height:Math.ceil(v.height) }), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await p.render({ canvasContext:x, viewport:v }).promise; const im = await doc.embedJpg(await canvasBytes(c, 'image/jpeg', q)); doc.addPage([v1.width, v1.height]).drawImage(im, { x:0, y:0, width:v1.width, height:v1.height }); c.width = 0; } return doc.save(); }
+$('opts').onsubmit = e => { e.preventDefault(); $('res').hidden = true; busy($('go'), 'מתחיל...', async () => { const m = document.querySelector('[name=m]:checked').value; out = await (m === 'soft' ? soft : hard)(...Q[$('q').value]); const better = out.length < src.length * .98; $('head').textContent = better ? `היה \u2068${size(src.length)}\u2069, עכשיו \u2068${size(out.length)}\u2069` : 'הקובץ כבר קטן'; $('sub').textContent = better ? `קטן יותר ב-${Math.round((1 - out.length / src.length) * 100)}%.` : m === 'soft' ? 'אין בו תמונות גדולות להקטין. אם הוא סרוק, אפשר לנסות "חזק".' : 'הפיכה לתמונות רק הייתה מגדילה אותו. עדיף להישאר עם המקור.'; $('save').hidden = !better; $('res').hidden = false; }); };
+$('save').onclick = () => download(out, fileName(name) + ' קטן.pdf');
+</script>
+</body>
+</html>

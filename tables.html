@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>השוואת טבלאות</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<main class="wide">
+<h1>השוואת טבלאות</h1>
+<p class="hint">שני קובצי אקסל, והכלי מוצא מה חסר ומה לא תואם. הקבצים לא עוזבים את המחשב שלכם.</p>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-items:start"><div class="sheet" id="A"></div><div class="sheet" id="B"></div></div>
+<form class="sheet" id="opts" hidden><h2>איך להשוות</h2><p class="hint">בוחרים בכל טבלה את העמודה שמזהה שורה, למשל מספר פוליסה, ת"ז או מספר חשבונית.</p>
+<div class="grid"><label>מזהה בטבלה א<select id="ka"></select></label><label>מזהה בטבלה ב<select id="kb"></select></label></div>
+<h2>עמודות להשוואה</h2><div id="pairs"></div><button class="link" type="button" id="addPair">הוספת עמודה להשוואה</button>
+<label>הפרש מותר במספרים<input type="number" id="tol" min="0" step="any" value="0" style="max-width:200px"></label>
+<label class="check"><input type="checkbox" id="sum"><span>כשאותו מזהה מופיע כמה פעמים, לחבר את הסכומים</span></label><label class="check"><input type="checkbox" id="loose" checked><span>במזהה, להתעלם מרווחים, מקפים ואפסים בהתחלה</span></label>
+<button class="btn">השוואה</button><p class="err" id="err" role="alert"></p></form>
+<div id="res"></div>
+</main>
+<script src="kit.js"></script><script src="files.js"></script>
+<script>
+'use strict';
+const T = { A:null, B:null };
+function panel(id, name){
+  const file = el('input', { type:'file', accept:'.xlsx,.xlsm,.csv' }), paste = el('textarea', { placeholder:'או העתיקו מאקסל, כולל שורת הכותרות, והדביקו כאן', style:'min-height:80px' }), pick = el('select'), wrap = el('label', { hidden:true }, 'גיליון', pick), info = el('p', { className:'hint' }); let sheets = [];
+  const use = i => { T[id] = null; try { T[id] = { ...shape(sheets[i].rows), name }; info.textContent = `שורות: ${T[id].rows.length}. עמודות: ${T[id].head.slice(0, 6).join(', ')}${T[id].head.length > 6 ? '...' : ''}`; } catch (e) { info.textContent = e.message; } ready(); };
+  const load = s => { sheets = s; pick.replaceChildren(...s.map((x, i) => new Option(x.name, i))); wrap.hidden = s.length < 2; let i = s.findIndex(x => x.rows.some(r => r.some(Boolean))); pick.value = i < 0 ? 0 : i; use(+pick.value); };
+  file.onchange = async () => { if (file.files[0]) try { info.textContent = 'קורא...'; load(await readTable(file.files[0])); paste.value = ''; } catch (e) { console.error(e); T[id] = null; info.textContent = e.shown ? e.message : 'לא הצלחתי לקרוא את הקובץ'; ready(); } }; paste.oninput = () => { if (paste.value.trim()) { file.value = ''; load([{ name:'', rows:parseCsv(paste.value) }]); } }; pick.onchange = () => use(+pick.value);
+  $(id).append(el('h2', { textContent:name }), el('label', {}, 'קובץ', el('small', { textContent:'xlsx או CSV' }), file), paste, el('div', { style:'height:10px' }), wrap, info);
+}
+panel('A', 'טבלה א'); panel('B', 'טבלה ב');
+const norm = s => s.replace(/["'״׳\s]/g, '').toLowerCase(), opts = t => t.head.map((h, i) => new Option(h, i));
+function pair(i = 0, j = 0){ const a = el('select', { ariaLabel:'עמודה בטבלה א' }, opts(T.A)), b = el('select', { ariaLabel:'עמודה בטבלה ב' }, opts(T.B)), d = el('div', { className:'grid', style:'margin-bottom:8px' }, a, b, link('הסרה', () => d.remove())); a.value = i; b.value = j; d.get = () => [+a.value, +b.value]; $('pairs').append(d); }
+function ready(){ $('res').replaceChildren(); $('opts').hidden = !(T.A && T.B); if ($('opts').hidden) return; const same = T.A.head.map((h, i) => [i, T.B.head.findIndex(x => norm(x) === norm(h))]).filter(p => p[1] >= 0), uniq = (t, i) => { const v = t.rows.map(r => r[i]).filter(Boolean); return v.length ? new Set(v).size / t.rows.length : 0; }, key = [...same].sort((p, q) => (uniq(T.A, q[0]) + uniq(T.B, q[1]) + (/ת.?ז|מספר|פוליסה|קוד|id/i.test(T.A.head[q[0]]) ? .5 : 0)) - (uniq(T.A, p[0]) + uniq(T.B, p[1]) + (/ת.?ז|מספר|פוליסה|קוד|id/i.test(T.A.head[p[0]]) ? .5 : 0)))[0] || [0, 0]; $('ka').replaceChildren(...opts(T.A)); $('kb').replaceChildren(...opts(T.B)); $('ka').value = key[0]; $('kb').value = key[1]; $('pairs').replaceChildren(); same.filter(p => p[0] !== key[0]).forEach(p => pair(...p)); }
+$('addPair').onclick = () => pair();
+const number = s => { const neg = /^\(.*\)$/.test(s.trim()), t = s.replace(/[,\s₪$€%()\u200e\u200f]/g, ''); return /^[-+]?\d*\.?\d+$/.test(t) || /^\d+(\.\d+)?-$/.test(t) ? (neg ? -1 : 1) * (t.endsWith('-') ? -parseFloat(t) : parseFloat(t)) : null; };
+$('opts').onsubmit = e => {
+  e.preventDefault(); $('err').textContent = ''; const ka = +$('ka').value, kb = +$('kb').value, pairs = [...$('pairs').children].map(d => d.get()), tol = Math.max(0, +$('tol').value || 0), loose = $('loose').checked, add = $('sum').checked, k = s => { s = s.trim().toLowerCase(); return loose ? s.replace(/[\s\-־/.]/g, '').replace(/^0+(?=.)/, '') : s; };
+  const index = (t, c, side) => { const m = new Map(), dup = new Set(); let blank = 0; for (const r of t.rows) { const x = k(r[c]); if (!x) { blank++; continue; } const o = m.get(x); if (!o) m.set(x, { id:r[c], r:[...r], n:1 }); else { o.n++; dup.add(x); if (add) for (const p of new Set(pairs.map(p => p[side]))) { const a = number(o.r[p]), b = number(r[p]); if (a !== null && b !== null) o.r[p] = String(+(a + b).toFixed(6)); } } } return { m, dup, blank }; };
+  const a = index(T.A, ka, 0), b = index(T.B, kb, 1), onlyA = [], onlyB = [], diffs = []; let ok = 0; if (!a.m.size || !b.m.size) return void ($('err').textContent = 'עמודת המזהה ריקה באחת הטבלאות');
+  for (const [x, p] of a.m) { const q = b.m.get(x); if (!q) { onlyA.push(p); continue; } let bad = false; for (const [i, j] of pairs) { const u = p.r[i], v = q.r[j], nu = number(u), nv = number(v), eq = nu !== null && nv !== null ? Math.abs(nu - nv) <= tol + 1e-9 : u.replace(/\s+/g, ' ').trim() === v.replace(/\s+/g, ' ').trim(); if (!eq) { bad = true; diffs.push([p.id, T.A.head[i], u, v, nu !== null && nv !== null ? +(nv - nu).toFixed(4) : null]); } } if (!bad) ok++; } for (const [x, q] of b.m) if (!a.m.has(x)) onlyB.push(q);
+  const tab = (head, rows) => el('div', { className:'scroll' }, el('table', {}, el('tr', {}, head.map(h => el('th', { textContent:h }))), rows.slice(0, 300).map(r => el('tr', {}, r.map(c => el('td', { textContent:c ?? '' }))))), rows.length > 300 ? el('p', { className:'hint', textContent:`מוצגות 300 מתוך ${rows.length}. בקובץ להורדה מופיעות כולן.` }) : null), box = (t, n, body, open) => el('details', { className:'sheet', open:open && n > 0 }, el('summary', { style:'cursor:pointer;font-weight:700;font-size:19px', textContent:`${t} (${n})` }), n ? body() : el('p', { className:'hint', textContent:'אין' }));
+  const total = diffs.reduce((s, d) => s + (d[4] || 0), 0), dups = a.dup.size + b.dup.size, places = new Set(diffs.map(d => d[0])).size; $('res').replaceChildren(el('div', { className:'sheet' }, el('h2', { textContent:onlyA.length + onlyB.length + diffs.length ? 'נמצאו הבדלים' : 'הכול תואם' }), el('p', { textContent:`תואמים: ${ok}. עם ערכים שונים: ${places}. רק בטבלה א: ${onlyA.length}. רק בטבלה ב: ${onlyB.length}.` }), pairs.length === 1 && diffs.some(d => d[4]) ? el('p', { textContent:`סך ההפרשים במזהים שקיימים בשתי הטבלאות: ${total.toLocaleString('he-IL', { maximumFractionDigits:2 })} (ב פחות א).` }) : null,
+    dups && !add ? el('p', { className:'err', textContent:`מזהים שמופיעים יותר מפעם אחת: ${dups}. אצלם הושוותה רק השורה הראשונה. אם אלה כמה תשלומים לאותו מזהה, סמנו למעלה "לחבר את הסכומים".` }) : null, a.blank + b.blank ? el('p', { className:'hint', textContent:`שורות בלי מזהה, שלא נבדקו: ${a.blank + b.blank}.` }) : null, link('הורדת התוצאות לאקסל', () => csv([['סוג','מזהה','עמודה','טבלה א','טבלה ב','הפרש'], ...diffs.map(d => ['ערך שונה', ...d]), ...onlyA.map(p => ['רק בטבלה א', p.id, '', p.r.join(' | ')]), ...onlyB.map(p => ['רק בטבלה ב', p.id, '', '', p.r.join(' | ')])], 'השוואה.csv'))),
+    box('ערכים שונים', diffs.length, () => tab(['מזהה','עמודה','טבלה א','טבלה ב','הפרש'], diffs), true), box('רק בטבלה א', onlyA.length, () => tab(T.A.head, onlyA.map(p => p.r)), true), box('רק בטבלה ב', onlyB.length, () => tab(T.B.head, onlyB.map(p => p.r)), true)); $('res').scrollIntoView({ block:'start' });
+};
+</script>
+</body>
+</html>

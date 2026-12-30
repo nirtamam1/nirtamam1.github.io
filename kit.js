@@ -27,7 +27,9 @@ const fail = msg => Object.assign(Error(msg), { shown:true });
 
 /* Path at the top. For a level between the home page and a tool, add it here: ['עורכי דין', '/law/'] */
 const ROOT = [['כל הכלים', '/']];
-if (!document.body.dataset.guest) document.querySelector('main').prepend(el('nav', { className:'crumbs', ariaLabel:'ניווט' }, ROOT.map(([t, h]) => el('a', { textContent:t, href:h })), el('span', { textContent:document.title })));
+// Tools explained in help.html get a link to their part of the guide
+const HELP = (location.pathname.match(/\/(documents|exhibits|pdf|redact|scan|requests|quote|meeting|projects|clock|deadlines|compare|tables|bulk|ocr|compress|rent|expenses)(\.html)?$/) || [])[1];
+if (!document.body.dataset.guest) document.querySelector('main').prepend(el('nav', { className:'crumbs', ariaLabel:'ניווט' }, ROOT.map(([t, h]) => el('a', { textContent:t, href:h })), el('span', { textContent:document.title }), HELP && el('a', { className:'how', textContent:'איך משתמשים?', href:'/help.html#' + HELP })));
 
 /* ---------- Files ---------- */
 function download(data, name, type = 'application/pdf'){

@@ -6,11 +6,11 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <title>מסודר</title>
-<meta name="description" content="כלים קטנים למסמכים, ללקוחות ולפרויקטים.">
+<meta name="description" content="כלים קטנים למסמכים, ללקוחות ולעבודה.">
 <link rel="stylesheet" href="kit.css">
 <style>
-/* Change the three folder colors here */
-:root{--docs:#1c3fa8;--people:#17694a;--time:#a8431c}
+/* Change the folder colors here */
+:root{--docs:#1c3fa8;--people:#17694a;--time:#a8431c;--money:#6a3d9a}
 main{max-width:900px;padding-top:44px}
 header{display:grid;grid-template-columns:1fr minmax(220px,300px);gap:14px 32px;align-items:end;margin-bottom:34px}
 h1{font-size:clamp(52px,11vw,84px);font-weight:900;line-height:.95;letter-spacing:-.03em;margin:0}
@@ -21,10 +21,10 @@ header label{margin:0}
 section{--c:var(--docs);margin:0 0 30px}
 section.people{--c:var(--people)}
 section.time{--c:var(--time)}
+section.money{--c:var(--money)}
 h2{display:inline-block;margin:0 14px 0 0;padding:7px 20px 6px;background:var(--c);color:#fff;font-size:18px;border-radius:10px 10px 0 0}
-.tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:8px;overflow:hidden}
-.tools a{display:block;padding:16px 18px;background:var(--paper);color:var(--muted);text-decoration:none;font-size:16px;line-height:1.4}
-.tools::after{content:"";background:var(--paper);grid-column-end:-1}
+.tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:1px;background:var(--paper);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:8px;overflow:hidden}
+.tools a{display:block;box-shadow:0 0 0 1px var(--line);padding:16px 18px;background:var(--paper);color:var(--muted);text-decoration:none;font-size:16px;line-height:1.4}
 .tools a strong{display:block;font-size:20px;line-height:1.3;color:var(--ink)}
 .tools a:hover strong,.tools a:focus-visible strong{color:var(--c);text-decoration:underline;text-underline-offset:4px}
 .tools a:focus-visible{outline-offset:-4px}
@@ -34,7 +34,7 @@ h2{display:inline-block;margin:0 14px 0 0;padding:7px 20px 6px;background:var(--
 <body>
 <main>
   <header>
-    <div><h1>מסודר</h1><p class="lead">כלים קטנים למסמכים, ללקוחות ולפרויקטים.</p></div>
+    <div><h1>מסודר</h1><p class="lead">כלים קטנים למסמכים, ללקוחות ולעבודה.</p><p style="margin:10px 0 0"><a href="/help.html">מדריך קצר: מה כל כלי עושה</a></p></div>
     <label>מה צריך לעשות?<input type="search" id="find" placeholder="למשל: לחבר, לחתום, חג" autocomplete="off"></label>
   </header>
 
@@ -43,10 +43,14 @@ h2{display:inline-block;margin:0 14px 0 0;padding:7px 20px 6px;background:var(--
   <div class="tools">
     <a href="/auto_sign/" data-words="לחתום חתימה מסמך חוזה הסכם אישור"><strong>חתימה דיגיטלית</strong>שליחת מסמכים לחתימה בוואטסאפ</a>
     <a href="/documents.html" data-words="תבנית טופס מכתב חוזה למלא"><strong>מחולל מסמכים</strong>נוסח קבוע, ממלאים רק פרטים</a>
+    <a href="/bulk.html" data-words="אקסל רשימה הרבה תבנית מיזוג דואר לכולם"><strong>מסמכים בכמות</strong>תבנית ורשימה, ומסמך לכל אחד</a>
     <a href="/exhibits.html" data-words="לחבר לאחד נספח תביעה בית משפט תוכן עניינים"><strong>בונה נספחים</strong>קובץ אחד עם תוכן עניינים ומספור</a>
     <a href="/pdf.html" data-words="לחבר לאחד לפצל לסובב למחוק עמוד חותמת טיוטה העתק"><strong>עריכת PDF</strong>איחוד, פיצול, סיבוב וחותמת</a>
     <a href="/redact.html" data-words="למחוק להסתיר לצנזר למלא שם תעודת זהות תאריך"><strong>השחרה והוספת טקסט</strong>הסתרת פרטים או מילוי שם ות"ז</a>
     <a href="/scan.html" data-words="לסרוק לצלם תמונה מצלמה"><strong>סריקה מהטלפון</strong>מצילום לדף PDF נקי</a>
+    <a href="/compare.html" data-words="הבדל הבדלים גרסה שינוי חוזה וורד word"><strong>השוואת מסמכים</strong>מה השתנה בין שתי גרסאות</a>
+    <a href="/ocr.html" data-words="סרוק תמונה להעתיק להקליד ocr"><strong>טקסט מסריקה</strong>תמונה או סריקה לטקסט לעריכה</a>
+    <a href="/compress.html" data-words="גדול כבד מייל לכווץ קטן"><strong>הקטנת PDF</strong>לקבצים כבדים מדי למייל</a>
   </div>
   </section>
 
@@ -62,11 +66,20 @@ h2{display:inline-block;margin:0 14px 0 0;padding:7px 20px 6px;background:var(--
   </section>
 
   <section class="time">
-  <h2>זמן ופרויקטים</h2>
+  <h2>עבודה וזמן</h2>
   <div class="tools">
     <a href="/projects.html" data-words="משימות באג באגים גאנט gantt bug סטטוס לוח פרויקט פרוייקט"><strong>ניהול פרויקטים</strong>משימות, באגים, גרף וגאנט</a>
     <a href="/clock.html" data-words="שעות חיוב טיימר דוח"><strong>שעון עבודה</strong>שעות לפי לקוח ודוח לחיוב</a>
+    <a href="/tables.html" data-words="אקסל excel עמלות הפרש חסר תשלומים הבדל התאמה"><strong>השוואת טבלאות</strong>מה חסר ומה לא תואם באקסל</a>
     <a href="/deadlines.html" data-words="תאריך ימים חג שבת פגרה מועד"><strong>מחשבון מועדים</strong>ימים, שבתות וחגים</a>
+  </div>
+  </section>
+
+  <section class="money">
+  <h2>כסף ונכסים</h2>
+  <div class="tools">
+    <a href="/expenses.html" data-words="קבלה קבלות קניות תקציב הוצאה"><strong>מעקב הוצאות</strong>קבלות, קטגוריות ודוח חודשי</a>
+    <a href="/rent.html" data-words="דירה שוכר חוזה תשלום תקלה בעל בית"><strong>ניהול שכירות</strong>תשלומים, מועדי חוזה ותקלות</a>
   </div>
   </section>
 

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>טקסט מסריקה</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<main>
+<h1>טקסט מסריקה</h1>
+<p class="hint">הופך תמונה או PDF סרוק לטקסט שאפשר להעתיק ולערוך. הקובץ לא עוזב את המחשב שלכם.</p>
+<div class="drop" id="drop"><label style="margin:0">בחירת קבצים<small>PDF, JPG או PNG</small><input type="file" id="files" multiple accept="application/pdf,image/*"></label></div>
+<div class="sheet"><label style="margin:0">שפה<select id="lang"><option value="heb+eng">עברית ואנגלית</option><option value="heb">עברית</option><option value="eng">אנגלית</option></select></label><p class="hint" style="margin:8px 0 0">בפעם הראשונה יורדים קובצי השפה לדפדפן, וזה לוקח קצת זמן.</p></div>
+<div class="sheet" id="res" hidden><p id="state" role="status"></p><button class="link" type="button" id="stop">עצירה</button><textarea id="text" style="min-height:380px" aria-label="הטקסט שנמצא"></textarea><button class="btn" type="button" id="copy">העתקת הטקסט</button><button class="btn alt" type="button" id="save">הורדה כקובץ טקסט</button><p class="hint" style="margin-top:10px"><strong>חשוב לקרוא ולתקן.</strong> הזיהוי טועה, במיוחד בכתב יד, בצילום מטושטש, במספרים ובטבלאות.</p></div>
+</main>
+<script src="kit.js"></script><script src="files.js"></script>
+<script>
+'use strict';
+LIBS.ocr = ['tesseract.js@5.1.1/dist/tesseract.min.js', 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F'];
+let run = 0, worker = null, label = ''; const say = t => { $('state').textContent = t; };
+async function engine(){ await lib('ocr'); return Tesseract.createWorker($('lang').value.split('+'), 1, { workerPath:CDN + 'tesseract.js@5.1.1/dist/worker.min.js', corePath:CDN + 'tesseract.js-core@5.1.1', logger:m => { if (m.status === 'recognizing text') say(`${label}: ${Math.round(m.progress * 100)}%`); else if (/load|init/.test(m.status) && !label) say('מוריד את קובצי השפה...'); } }); }
+async function start(files){
+  const me = ++run; if (worker) { worker.terminate(); worker = null; } $('res').hidden = false; $('stop').hidden = false; $('text').value = ''; label = ''; say('מתחיל...'); const add = t => { $('text').value += ($('text').value ? '\n\n' : '') + t.trim(); };
+  const read = async (c, name) => { if (!worker) { const w = await engine(); if (me !== run) { w.terminate(); return; } worker = w; } label = name; const { data } = await worker.recognize(c); if (me === run) add(data.text); };
+  try {
+    for (const f of files) { const pre = files.length > 1 ? f.name + ', ' : '';
+      if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') { const bytes = new Uint8Array(await f.arrayBuffer()), text = await pdfPages(bytes), pdf = await viewPdf(bytes); for (let i = 0; i < text.length; i++) { if (me !== run) return; if (text[i].replace(/\s/g, '').length > 40) { add(text[i]); continue; } const p = await pdf.getPage(i + 1), v1 = p.getViewport({ scale:1 }), v = p.getViewport({ scale:Math.min(3, 3000 / Math.max(v1.width, v1.height)) }), c = el('canvas', { width:Math.ceil(v.width), height:Math.ceil(v.height) }); await p.render({ canvasContext:c.getContext('2d'), viewport:v }).promise; await read(c, `${pre}עמוד ${i + 1} מתוך ${text.length}`); c.width = 0; } }
+      else { let b; try { b = await createImageBitmap(f); } catch { throw fail(`אי אפשר לפתוח את "${f.name}"`); } const k = Math.min(3, Math.max(1, 1600 / Math.max(b.width, b.height)), 3200 / Math.max(b.width, b.height)), c = el('canvas', { width:Math.round(b.width * k), height:Math.round(b.height * k) }); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); await read(c, pre + 'מזהה טקסט'); }
+      if (me !== run) return; }
+    say($('text').value.trim() ? 'מוכן. עברו על הטקסט ותקנו.' : 'לא נמצא טקסט.');
+  } catch (e) { if (me === run) { console.error(e); say(e.shown ? e.message : 'הזיהוי נכשל. בדקו את החיבור לאינטרנט ונסו שוב.'); } }
+  if (me === run) { $('stop').hidden = true; if (worker) { worker.terminate(); worker = null; } }
+}
+dropZone($('drop'), $('files'), start); $('stop').onclick = () => { run++; if (worker) { worker.terminate(); worker = null; } $('stop').hidden = true; say('נעצר.'); };
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('text').value); toast('הטקסט הועתק'); } catch { $('text').select(); } }; $('save').onclick = () => download('\ufeff' + $('text').value.replace(/\n/g, '\r\n'), 'טקסט.txt', 'text/plain');
+</script>
+</body>
+</html>

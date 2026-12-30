@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>ניהול שכירות</title>
+<link rel="stylesheet" href="kit.css">
+<style>.months{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}.months button{font:inherit;font-size:15px;line-height:1.3;padding:7px 4px;border:1px solid var(--line);border-radius:5px;background:#fff;color:inherit;cursor:pointer}.months .paid{background:#d9f0e4;border-color:#8cc7a9}.months .late{background:#fbe0dc;border-color:#e09a90}</style>
+</head>
+<body>
+<main>
+<h1>ניהול שכירות</h1>
+<p class="hint">תשלומים, מועדי חוזה ותקלות לכל דירה.</p>
+<div id="alerts"></div><button class="link" type="button" id="add">דירה חדשה</button>
+<form class="sheet" id="form" hidden novalidate><h2 id="fT"></h2><div class="grid"><label>כתובת או שם<input id="i_name" maxlength="100"></label><label>שם השוכר<input id="i_who" maxlength="80"></label><label>טלפון השוכר<input type="tel" id="i_phone"></label><label>שכר דירה בחודש<input type="number" id="i_rent" min="0" step="0.01"></label><label>יום התשלום בחודש<input type="number" id="i_day" min="1" max="31" value="1"></label><label>איך משלמים<select id="i_how"><option>העברה בנקאית</option><option>צ'קים</option><option>ביט או פייבוקס</option><option>מזומן</option></select></label><label>תחילת החוזה<input type="date" id="i_from"></label><label>סוף החוזה<input type="date" id="i_to"></label></div><label>הערות<small>למשל: ערבות, אופציה להארכה, מוני מים וחשמל</small><textarea id="i_notes" maxlength="2000"></textarea></label><button class="btn">שמירה</button><button class="btn alt" type="button" id="cancel">ביטול</button><p class="err" id="err" role="alert"></p></form>
+<div id="list"></div><div id="backup"></div>
+</main>
+<script src="kit.js"></script>
+<script>
+'use strict';
+const KEY = 'rentals'; let data = store.get(KEY, []), editing = null; const save = () => { store.set(KEY, data); draw(); }, T = isoDay, F = ['name','who','phone','rent','day','how','from','to','notes'], ym = s => s.slice(0, 7), label = m => m.slice(5) + '/' + m.slice(0, 4), next = m => { const [y, k] = m.split('-').map(Number); return k === 12 ? `${y + 1}-01` : `${y}-${String(k + 1).padStart(2, '0')}`; }, plus = (s, n) => new Date(Date.parse(s) + n * 864e5).toISOString().slice(0, 10);
+const due = (a, m) => { const [y, k] = m.split('-').map(Number), d = m + '-' + String(Math.min(+a.day || 1, new Date(Date.UTC(y, k, 0)).getUTCDate())).padStart(2, '0'); return m === ym(a.from) && d < a.from ? a.from : d; };
+function months(a){ if (!a.from) return []; const last = [ym(a.to || '9999'), next(ym(T()))].sort()[0], out = []; for (let m = ym(a.from); m <= last && out.length < 600; m = next(m)) if (!(a.to && due(a, m) > a.to)) out.push(m); return out; }
+const unpaid = a => months(a).filter(m => !a.paid[m] && due(a, m) < T()), left = a => a.to ? Math.round((Date.parse(a.to) - Date.parse(T())) / 864e5) : null;
+function draw(){
+  const al = data.flatMap(a => { const u = unpaid(a), l = left(a), o = []; if (u.length) o.push([a, `לא סומן תשלום: ${u.slice(-6).map(label).join(', ')}`]); if (l !== null && l >= 0 && l <= 90) o.push([a, l ? `החוזה נגמר בעוד ${l} ימים, ב-${showDay(a.to)}` : 'החוזה נגמר היום']); if (l < 0 && l !== null) o.push([a, `החוזה נגמר ב-${showDay(a.to)}`]); return o; });
+  $('alerts').replaceChildren(al.length ? el('div', { className:'sheet' }, el('h2', { textContent:'דורש טיפול' }), al.map(([a, t]) => el('div', { className:'row' }, el('strong', { textContent:a.name + ': ' }), t))) : ''); $('list').replaceChildren(...(data.length ? data.map(card) : [el('p', { className:'sheet', textContent:'עוד אין דירות. לחצו "דירה חדשה" כדי להתחיל.' })]));
+}
+function card(a){
+  const u = unpaid(a), ms = months(a).slice(-14), rem = a.rent && u.length ? `היי ${a.who || ''}, תזכורת ידידותית: עוד לא ראיתי את תשלום שכר הדירה עבור ${u.map(label).join(', ')}. אפשר לבדוק? תודה!` : '', t = el('input', { maxLength:200, placeholder:'למשל: נזילה במטבח', ariaLabel:'תקלה חדשה' }), openF = a.faults.filter(f => !f.done);
+  return el('article', { className:'sheet' }, el('div', { className:'bar' }, el('h2', { textContent:a.name, style:'margin:0' }), link('עריכה', () => open(a))), el('p', { className:'hint', textContent:[a.who, a.rent && money(+a.rent) + ' בחודש', a.how, a.from && `חוזה ${showDay(a.from)} עד ${showDay(a.to) || 'לא ידוע'}`].filter(Boolean).join(' | ') }), a.notes ? el('p', { textContent:a.notes, style:'white-space:pre-wrap' }) : null,
+    ms.length ? [el('strong', { textContent:'תשלומים. לחצו על חודש כדי לסמן ששולם:' }), el('div', { className:'months', style:'margin:8px 0' }, ms.map(m => el('button', { type:'button', className:a.paid[m] ? 'paid' : due(a, m) < T() ? 'late' : '', ariaPressed:String(!!a.paid[m]), onclick(){ if (a.paid[m]) { if (!confirm('לבטל את סימון התשלום של ' + label(m) + '?')) return; delete a.paid[m]; } else a.paid[m] = T(); save(); } }, label(m), el('br'), a.paid[m] ? 'שולם' : due(a, m) < T() ? 'חסר' : 'עד ' + showDay(due(a, m)).slice(0, 5))))] : el('p', { className:'hint', textContent:'כדי לעקוב אחרי תשלומים, הזינו את תחילת החוזה.' }),
+    el('div', { className:'acts' }, a.phone ? el('a', { className:'link', textContent:rem ? 'תזכורת תשלום בוואטסאפ' : 'וואטסאפ', href:rem ? waLink(a.phone, rem) : 'https://wa.me/' + intl(a.phone), target:'_blank', rel:'noopener' }) : null, a.to && left(a) > 0 ? el('a', { className:'link', textContent:'תזכורת ביומן לסוף החוזה', target:'_blank', rel:'noopener', href:'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action:'TEMPLATE', text:'בעוד 60 יום נגמר החוזה: ' + a.name, dates:(d => `${d}T090000/${d}T091500`)([plus(a.to, -60), T()].sort()[1].replace(/-/g, '')), ctz:'Asia/Jerusalem' }) }) : null, link('תשלומים לאקסל', () => csv([['חודש','לתשלום עד','סכום נוכחי','סומן כשולם ב'], ...months(a).map(m => [label(m), showDay(due(a, m)), a.rent, showDay(a.paid[m])])], fileName(a.name) + '.csv'))),
+    el('details', { open:openF.length > 0 }, el('summary', { textContent:`תקלות (${openF.length} פתוחות)`, style:'cursor:pointer;font-weight:700;margin:6px 0' }), a.faults.map(f => el('div', { className:'bar' }, el('label', { className:'check', style:'margin:4px 0' }, el('input', { type:'checkbox', checked:!!f.done, onchange(){ f.done = f.done ? '' : T(); save(); } }), el('span', { textContent:`${f.t} (${showDay(f.d)}${f.done ? ', טופל ' + showDay(f.done) : ''})` })), link('מחיקה', () => { a.faults = a.faults.filter(x => x !== f); save(); }))), el('form', { onsubmit(e){ e.preventDefault(); if (t.value.trim()) { a.faults.unshift({ t:t.value.trim(), d:T(), done:'' }); save(); } } }, t, el('button', { className:'btn alt', textContent:'הוספת תקלה' }))), link('מחיקת הדירה', () => { if (confirm(`למחוק את "${a.name}" וכל התשלומים?`)) { data = data.filter(x => x !== a); save(); } }));
+}
+function open(a){ editing = a; $('fT').textContent = a ? 'עריכת דירה' : 'דירה חדשה'; $('err').textContent = ''; for (const k of F) $('i_' + k).value = a ? a[k] || '' : k === 'day' ? 1 : k === 'how' ? 'העברה בנקאית' : ''; $('form').hidden = false; $('form').scrollIntoView({ block:'start' }); }
+$('add').onclick = () => open(null); $('cancel').onclick = () => { $('form').hidden = true; };
+$('form').onsubmit = e => { e.preventDefault(); const v = Object.fromEntries(F.map(k => [k, $('i_' + k).value.trim()])), er = t => { $('err').textContent = t; }; if (!v.name) return er('חסרה כתובת או שם'); if (v.phone && !/^\d{9,15}$/.test(intl(v.phone))) return er('הטלפון לא תקין'); if (v.from && v.to && v.to < v.from) return er('סוף החוזה לפני ההתחלה'); if (v.day && !(+v.day >= 1 && +v.day <= 31)) return er('יום התשלום צריך להיות בין 1 ל-31'); if (editing) Object.assign(editing, v); else data.push({ id:newId(), paid:{}, faults:[], ...v }); $('form').hidden = true; save(); };
+draw(); $('backup').append(backupLinks(KEY, () => { data = store.get(KEY, []); draw(); }));
+</script>
+</body>
+</html>
